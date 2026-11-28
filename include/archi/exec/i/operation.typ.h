@@ -28,7 +28,6 @@
 #define _ARCHI_EXEC_I_OPERATION_TYP_H_
 
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stddef.h> // for size_t
 
@@ -37,8 +36,7 @@
  * @brief Signature of an operation function.
  */
 #define ARCHI_DEXGRAPH_OPERATION_FUNC(func_name)    void func_name( \
-        archi_pointer_t data, /* [in] Operation function data. */   \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_pointer_t data) /* [in] Operation function data. */
 
 /**
  * @brief Operation function type.

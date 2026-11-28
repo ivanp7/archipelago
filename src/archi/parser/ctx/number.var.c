@@ -24,13 +24,14 @@
  */
 
 #include "archi/parser/ctx/number.var.h"
+#include "archi/context/i/interface.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free(), strto*()
+#include <string.h> // for strcmp()
 #include <stdint.h> // for uint*_t, int*_t
 #include <limits.h> // *_MAX, *_MIN
 #include <errno.h>
@@ -68,7 +69,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
         archi_plist_param_t parsed[] = {
             {.name = "base",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &base, sizeof(base), &base_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(base), &base_set}},
             // target types
             {.name = "unsigned_char", .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(2, char)}}},
             {.name = "unsigned_short", .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(2, char)}}},
@@ -96,7 +97,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
 
         // Check if only one target type has been specified
@@ -113,21 +114,22 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
             }
             else
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "more than one number type is specified");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "more than one number type is specified");
                 return NULL;
             }
         }
 
         if (type == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no number type is specified");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "no number type is specified");
             return NULL;
         }
 
         // Assign parsed type ID
-#define DISALLOW_BASE() do {    \
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number base is specified, but not accepted for the number type '%s'", type);   \
-            return NULL;    \
+#define DISALLOW_BASE() do {                                                                        \
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,                                               \
+                    "number base is specified, but not accepted for the number type '%s'", type);   \
+            return NULL;                                                                            \
         } while (0)
 
 #define INTEGER_ALIAS(type) do {    \
@@ -144,58 +146,58 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
             else if (sizeof(type) == sizeof(long double)) parsed_type = LONG_DOUBLE;    \
         } while (0)
 
-        if (ARCHI_STRING_COMPARE("unsigned_char", ==, type))
+        if (!strcmp(type, "unsigned_char"))
             parsed_type = UNSIGNED_CHAR;
-        else if (ARCHI_STRING_COMPARE("unsigned_short", ==, type))
+        else if (!strcmp(type, "unsigned_short"))
             parsed_type = UNSIGNED_SHORT;
-        else if (ARCHI_STRING_COMPARE("unsigned_int", ==, type))
+        else if (!strcmp(type, "unsigned_int"))
             parsed_type = UNSIGNED_INT;
-        else if (ARCHI_STRING_COMPARE("unsigned_long", ==, type))
+        else if (!strcmp(type, "unsigned_long"))
             parsed_type = UNSIGNED_LONG;
-        else if (ARCHI_STRING_COMPARE("unsigned_long_long", ==, type))
+        else if (!strcmp(type, "unsigned_long_long"))
             parsed_type = UNSIGNED_LONG_LONG;
-        else if (ARCHI_STRING_COMPARE("singed_char", ==, type))
+        else if (!strcmp(type, "singed_char"))
             parsed_type = SIGNED_CHAR;
-        else if (ARCHI_STRING_COMPARE("singed_short", ==, type))
+        else if (!strcmp(type, "singed_short"))
             parsed_type = SIGNED_SHORT;
-        else if (ARCHI_STRING_COMPARE("singed_int", ==, type))
+        else if (!strcmp(type, "singed_int"))
             parsed_type = SIGNED_INT;
-        else if (ARCHI_STRING_COMPARE("singed_long", ==, type))
+        else if (!strcmp(type, "singed_long"))
             parsed_type = SIGNED_LONG;
-        else if (ARCHI_STRING_COMPARE("singed_long_long", ==, type))
+        else if (!strcmp(type, "singed_long_long"))
             parsed_type = SIGNED_LONG_LONG;
-        else if (ARCHI_STRING_COMPARE("float", ==, type))
+        else if (!strcmp(type, "float"))
         {
             DISALLOW_BASE();
             parsed_type = FLOAT;
         }
-        else if (ARCHI_STRING_COMPARE("double", ==, type))
+        else if (!strcmp(type, "double"))
         {
             DISALLOW_BASE();
             parsed_type = DOUBLE;
         }
-        else if (ARCHI_STRING_COMPARE("long_double", ==, type))
+        else if (!strcmp(type, "long_double"))
         {
             DISALLOW_BASE();
             parsed_type = LONG_DOUBLE;
         }
-        else if (ARCHI_STRING_COMPARE("size_t", ==, type))
+        else if (!strcmp(type, "size_t"))
             INTEGER_ALIAS(size_t);
-        else if (ARCHI_STRING_COMPARE("uint8_t", ==, type))
+        else if (!strcmp(type, "uint8_t"))
             INTEGER_ALIAS(uint8_t);
-        else if (ARCHI_STRING_COMPARE("uint16_t", ==, type))
+        else if (!strcmp(type, "uint16_t"))
             INTEGER_ALIAS(uint16_t);
-        else if (ARCHI_STRING_COMPARE("uint32_t", ==, type))
+        else if (!strcmp(type, "uint32_t"))
             INTEGER_ALIAS(uint32_t);
-        else if (ARCHI_STRING_COMPARE("uint64_t", ==, type))
+        else if (!strcmp(type, "uint64_t"))
             INTEGER_ALIAS(uint64_t);
-        else if (ARCHI_STRING_COMPARE("int8_t", ==, type))
+        else if (!strcmp(type, "int8_t"))
             INTEGER_ALIAS(int8_t);
-        else if (ARCHI_STRING_COMPARE("int16_t", ==, type))
+        else if (!strcmp(type, "int16_t"))
             INTEGER_ALIAS(int16_t);
-        else if (ARCHI_STRING_COMPARE("int32_t", ==, type))
+        else if (!strcmp(type, "int32_t"))
             INTEGER_ALIAS(int32_t);
-        else if (ARCHI_STRING_COMPARE("int64_t", ==, type))
+        else if (!strcmp(type, "int64_t"))
             INTEGER_ALIAS(int64_t);
 
 #undef DISALLOW_BASE
@@ -206,50 +208,45 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
     // Check validness of parameters
     if (parsed_type == UNSPECIFIED)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "type of a parsed number is not recognized");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "type of a parsed number is not recognized");
         return NULL;
     }
     else if (base < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number base (%i) is negative", base);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number base (%i) is negative", base);
         return NULL;
     }
     else if (base == 1)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number base (%i) is invalid", base);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number base (%i) is invalid", base);
         return NULL;
     }
     else if (base > 36)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number base (%i) is unsupported", base);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number base (%i) is unsupported", base);
         return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Parse the string
-#define _OUT_OF_RANGE() do {                                                \
-        free(context_data);                                                 \
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number out of type range");    \
-        return NULL;                                                        \
+#define _OUT_OF_RANGE() do {                                                    \
+        free(context_data);                                                     \
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number out of type range");  \
+        return NULL;                                                            \
     } while (0)
 
-#define _OUT_OF_MEMORY() do {                                               \
-        free(context_data);                                                 \
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate number memory"); \
-        return NULL;                                                        \
+#define _OUT_OF_MEMORY() do {                                                       \
+        free(context_data);                                                         \
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate number memory");   \
+        return NULL;                                                                \
     } while (0)
 
 #define _INIT_CONTEXT_DATA(type, value) do {                \
         *context_data = (archi_rcpointer_t){                \
             .ptr = malloc(sizeof(type)),                    \
-            .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE |     \
+            .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE |      \
                     ARCHI_POINTER_ATTR__PDATA(1, type),     \
         };                                                  \
         if (context_data->ptr == NULL)                      \
@@ -284,9 +281,9 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
 
 #define PARSE_FLOAT(type, conv_fn) {            \
         type parsed = conv_fn(string, NULL);    \
-        if (errno == ERANGE)                            \
-            _OUT_OF_RANGE();                            \
-        _INIT_CONTEXT_DATA(type, parsed);               \
+        if (errno == ERANGE)                    \
+            _OUT_OF_RANGE();                    \
+        _INIT_CONTEXT_DATA(type, parsed);       \
         break; }
 
         case UNSIGNED_CHAR: PARSE_INTEGER_MAX(unsigned char, strtoul, unsigned long, UCHAR_MAX)
@@ -306,7 +303,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__number_parser)
         case LONG_DOUBLE: PARSE_FLOAT(long double, strtold)
     }
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 

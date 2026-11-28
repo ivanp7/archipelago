@@ -30,7 +30,6 @@
 #include "archi/signal/i/signal.typ.h"
 #include "archi/signal/i/handler.typ.h"
 #include "archi_base/manager.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -69,12 +68,15 @@ ARCHI_MANAGER_PTR_GET_FUNC(archi_app_manager_ptr_get__signal);
  * @note
  *   - The signal manager and associated thread must be properly
  *     stopped using archi_app_manager_finalalize__signal().
+ *
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return True on success, otherwise false.
  */
-void
+bool
 archi_app_manager_initialize__signal(
         archi_signal_set_const_t signals, ///< [in] Signals to watch.
-        archi_signal_handler_t signal_handler, ///< [in] Signal handler.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_signal_handler_t signal_handler ///< [in] Signal handler.
 );
 
 /**

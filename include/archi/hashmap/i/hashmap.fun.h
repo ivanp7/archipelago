@@ -29,7 +29,6 @@
 
 #include "archi/hashmap/i/handle.typ.h"
 #include "archi/hashmap/i/hashmap.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -37,13 +36,14 @@
  *
  * If `hash_fn` is NULL, `archi_string_hash()` is used by default.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Hashmap handle, or NULL in case of error.
  */
 archi_hashmap_t
 archi_hashmap_alloc(
         archi_hashmap_hash_func_t hash_fn, ///< [in] Hashmap hash function.
-        archi_hashmap_alloc_params_t params, ///< [in] Hashmap allocation parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_hashmap_alloc_params_t params ///< [in] Hashmap allocation parameters.
 );
 
 /**
@@ -59,18 +59,21 @@ archi_hashmap_free(
  *
  * Parameter `value` is written to only when such key exists in the hashmap.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if the value with such key was found, otherwise false.
  */
 bool
 archi_hashmap_get(
         archi_hashmap_t hashmap, ///< [in] Hashmap.
         const char *key, ///< [in] Key.
-        archi_rcpointer_t *value, ///< [out] The value associated with the key.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t *value ///< [out] The value associated with the key.
 );
 
 /**
  * @brief Set a value for the specified key in the hashmap.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True if the value was inserted, otherwise false.
  */
@@ -79,12 +82,13 @@ archi_hashmap_set(
         archi_hashmap_t hashmap, ///< [in] Hashmap.
         const char *key, ///< [in] Key.
         archi_rcpointer_t value, ///< [in] Value.
-        archi_hashmap_set_params_t params, ///< [in] Additional parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_hashmap_set_params_t params ///< [in] Additional parameters.
 );
 
 /**
  * @brief Unset a value for the specified key in the hashmap.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True if the value was removed, otherwise false.
  */
@@ -92,12 +96,13 @@ bool
 archi_hashmap_unset(
         archi_hashmap_t hashmap, ///< [in] Hashmap.
         const char *key, ///< [in] Key.
-        archi_hashmap_unset_params_t params, ///< [in] Additional parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_hashmap_unset_params_t params ///< [in] Additional parameters.
 );
 
 /**
  * @brief Traverse the hashmap, callin a function for all key-value pairs.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True if all key-value pairs have been traversed, otherwise false.
  */
@@ -106,8 +111,7 @@ archi_hashmap_traverse(
         archi_hashmap_t hashmap, ///< [in] Hashmap.
         bool first_to_last, ///< [in] True for insertion order (first-to-last), false for reverse insertion order (last-to-first).
         archi_hashmap_trav_kv_func_t trav_fn, ///< [in] Traversal function.
-        void *trav_fn_data, ///< [in] Traversal function data.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        void *trav_fn_data ///< [in] Traversal function data.
 );
 
 /**

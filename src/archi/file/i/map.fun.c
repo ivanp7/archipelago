@@ -25,6 +25,8 @@
 
 #include "archi/file/i/map.fun.h"
 #include "archi/file/i/header.typ.h"
+#include "archi_base/error.def.h"
+#include "archi_base/util/errno.fun.h"
 
 #include <sys/mman.h> // for mmap(), munmap()
 #include <sys/stat.h> // for fstat()
@@ -35,30 +37,31 @@
 size_t
 archi_file_page_size(void)
 {
-    return sysconf(_SC_PAGE_SIZE);
+    long page_size = sysconf(_SC_PAGE_SIZE);
+    return page_size < 0 ? 0 : page_size;
 }
 
-void*
+archi_span_t
 archi_file_map(
         archi_file_descriptor_t fd,
-        archi_file_map_params_t params,
-        size_t *out_size,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_map_params_t params)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
-        return NULL;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        return (archi_span_t){0};
     }
 
     int prot = (params.readable ? PROT_READ : 0) | (params.writable ? PROT_WRITE : 0);
     int all_flags = (params.shared ? MAP_SHARED_VALIDATE : MAP_PRIVATE) | params.flags;
 
     struct stat statbuf;
+
+    errno = 0;
     if (fstat(fd, &statbuf) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get status of file descriptor (%i)", fd);
-        return NULL;
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't get status of file descriptor (%i)", fd);
+        return (archi_span_t){0};
     }
 
     if (!params.ptr_support)
@@ -67,27 +70,25 @@ archi_file_map(
         {
             if (params.offset >= (size_t)statbuf.st_size)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "offset (%zu) is greater or equal to file size (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "offset (%zu) is greater or equal to file size (%zu)",
                         params.offset, (size_t)statbuf.st_size);
-                return NULL;
+                return (archi_span_t){0};
             }
 
             params.size = (size_t)statbuf.st_size - params.offset;
         }
 
+        errno = 0;
         void *mm = mmap(NULL, params.size, prot, all_flags, fd, params.offset);
         if (mm == MAP_FAILED)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't map file descriptor (%i), offset = %zu, size = %zu, flags = %#x, prot = %#x",
+            ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE,
+                    "couldn't map file descriptor (%i), offset = %zu, size = %zu, flags = %#x, prot = %#x",
                     fd, params.offset, params.size, all_flags, prot);
-            return NULL;
+            return (archi_span_t){0};
         }
 
-        if (out_size != NULL)
-            *out_size = params.size;
-
-        ARCHI_ERROR_RESET();
-        return mm;
+        return (archi_span_t){.addr = mm, .size = params.size};
     }
     else
     {
@@ -96,78 +97,100 @@ archi_file_map(
 
         if ((size_t)statbuf.st_size < sizeof(header))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file size (%zu) is less than header size (%zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file size (%zu) is less than the pointer support header size (%zu)",
                     (size_t)statbuf.st_size, sizeof(header));
-            return NULL;
-        }
-        else if ((params.size != 0) && (params.size < sizeof(header)))
-        {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "size of mapped file region (%zu) is less than header size (%zu)",
-                    params.size, sizeof(header));
-            return NULL;
+            return (archi_span_t){0};
         }
 
         // Map the memory initially to extract the header
-        mm = mmap(NULL, sizeof(header), prot, all_flags, fd, params.offset);
+        errno = 0;
+        mm = mmap(NULL, sizeof(header), prot, all_flags, fd, 0);
         if (mm == MAP_FAILED)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't map file descriptor (%i), offset = %zu, size = %zu, flags = %#x, prot = %#x",
-                    fd, params.offset, sizeof(header), all_flags, prot);
-            return NULL;
+            ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE,
+                    "couldn't map file descriptor (%i), offset = 0, size = %zu, flags = %#x, prot = %#x",
+                    fd, sizeof(header), all_flags, prot);
+            return (archi_span_t){0};
         }
 
         header = *mm;
 
+        // Unmap the memory
+        errno = 0;
+        if (munmap(mm, sizeof(header)) != 0)
+        {
+            ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't unmap mapped memory at %p, size = %zu",
+                    (void*)mm, sizeof(header));
+            return (archi_span_t){0};
+        }
+
+        // Check the header
+        if (header.size < sizeof(header))
+        {
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "file size as specified in the pointer support header (%zu) is less than header size (%zu)",
+                    header.size, sizeof(header));
+            return (archi_span_t){0};
+        }
+
         if (params.size == 0)
         {
-            // Use the size from the header
-            if (header.size > SIZE_MAX - sizeof(header))
+            if (params.offset >= header.size)
             {
-                munmap(mm, sizeof(header));
-
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file size is greater than SIZE_MAX");
-                return NULL;
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "offset (%zu) is greater or equal to file size as specified in the pointer support header (%zu)",
+                        params.offset, header.size);
+                return (archi_span_t){0};
             }
 
-            params.size = sizeof(header) + header.size;
+            params.size = header.size - params.offset;
         }
 
         // Remap the memory of the correct size at the correct address
-        munmap(mm, sizeof(header));
+        all_flags |= MAP_FIXED_NOREPLACE; // enforce the address, but don't clobber with existing mappings
 
-        mm = mmap(header.addr, params.size, prot, all_flags | MAP_FIXED_NOREPLACE, fd, params.offset);
+        errno = 0;
+        mm = mmap(header.addr, params.size, prot, all_flags, fd, params.offset);
         if (mm == MAP_FAILED)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't map file descriptor (%i) at %p, offset = %zu, size = %zu, flags = %#x, prot = %#x",
-                    fd, header.addr, params.offset, sizeof(header), all_flags, prot);
-            return NULL;
+            ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE,
+                    "couldn't map file descriptor (%i) at %p, offset = %zu, size = %zu, flags = %#x, prot = %#x",
+                    fd, header.addr, params.offset, params.size, all_flags, prot);
+            return (archi_span_t){0};
         }
 
+        // Check if memory is mapped at the correct address
         if (mm != header.addr)
         {
             munmap(mm, params.size);
 
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "file is mapped at the wrong address (%p), expected %p",
+            ARCHI_ERROR_SET_CONST(ARCHI__EFILE, "file is mapped at the wrong address (%p), expected %p",
                     (void*)mm, header.addr);
-            return NULL;
+            return (archi_span_t){0};
         }
 
-        if (out_size != NULL)
-            *out_size = params.size;
-
-        ARCHI_ERROR_RESET();
-        return mm;
+        return (archi_span_t){.addr = mm, .size = params.size};
     }
 }
 
 bool
 archi_file_unmap(
-        void *mm,
-        size_t size)
+        archi_span_t mem)
 {
-    if (mm == NULL)
+    if (mem.addr == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "mapped memory pointer is NULL");
         return false;
+    }
 
-    return munmap(mm, size) == 0;
+    errno = 0;
+    if (munmap(mem.addr, mem.size) != 0)
+    {
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't unmap mapped memory at %p, size = %zu",
+                mem.addr, mem.size);
+        return false;
+    }
+
+    return true;
 }
 

@@ -24,6 +24,7 @@
  */
 
 #include "archi/sdl2/ctx/renderer.var.h"
+#include "archi/sdl2/i/error.def.h"
 #include "archi/sdl2/i/tag.def.h"
 #include "archi/context/i/interface.def.h"
 #include "archi_base/rcpointer.fun.h"
@@ -31,12 +32,12 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include "SDL_render.h"
 
-#include <stdint.h> // for uint32_t
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
+#include <stdint.h> // for uint32_t
 
 
 struct archi_context_data__sdl2_renderer {
@@ -59,40 +60,40 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_renderer)
         archi_plist_param_t parsed[] = {
             {.name = "window",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SDL2_WINDOW)}},
-                .assign = {archi_plist_assign__rcpointer, &window, sizeof(window), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(window), NULL}},
             {.name = "driver_index",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &driver_index, sizeof(driver_index), &driver_index_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(driver_index), &driver_index_set}},
             {.name = "software",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &software, sizeof(software), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(software), NULL}},
             {.name = "accelerated",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &accelerated, sizeof(accelerated), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(accelerated), NULL}},
             {.name = "present_vsync",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &present_vsync, sizeof(present_vsync), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(present_vsync), NULL}},
             {.name = "target_texture",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &target_texture, sizeof(target_texture), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(target_texture), NULL}},
             {.name = "flags",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, uint32_t)}},
-                .assign = {archi_plist_assign__value, &flags, sizeof(flags), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(flags), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (window.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "window is not set");
         return NULL;
     }
     else if (driver_index_set && (driver_index < 0))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "rendering driver index is negative");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "rendering driver index is negative");
         return NULL;
     }
 
@@ -106,14 +107,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_renderer)
         flags |= SDL_RENDERER_TARGETTEXTURE;
 
     // Construct the context
-    struct archi_context_data__sdl2_renderer *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__sdl2_renderer){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__sdl2_renderer){
         .renderer = {
             .ptr = SDL_CreateRenderer(window.ptr, driver_index, flags),
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
@@ -125,17 +119,16 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_renderer)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an SDL renderer: %s", SDL_GetError());
+        ARCHI_ERROR_SET__SDL(-1, "couldn't create an SDL renderer");
         return NULL;
     }
 
     // Initialize references
-    if (!archi_rcpointer_claim(&window, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&window))
         goto failure;
 
     context_data->window = window;
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -148,8 +141,7 @@ failure:
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__sdl2_renderer)
 {
-    struct archi_context_data__sdl2_renderer *context_data =
-        (struct archi_context_data__sdl2_renderer*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__sdl2_renderer);
 
     SDL_DestroyRenderer(context_data->renderer.ptr);
     archi_rcpointer_abandon(context_data->window);
@@ -159,29 +151,18 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__sdl2_renderer)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__sdl2_renderer)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__sdl2_renderer);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__sdl2_renderer *context_data =
-        (struct archi_context_data__sdl2_renderer*)context;
-
-    if (ARCHI_STRING_COMPARE("window", ==, slot.name))
+    if (!strcmp(slot.name, "window"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(context_data->window);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

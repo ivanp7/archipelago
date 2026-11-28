@@ -28,7 +28,6 @@
 #define _ARCHI_OPENCL_I_DEVICE_FUN_H_
 
 #include "archi/opencl/i/device.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -45,15 +44,15 @@ archi_opencl_platdev_alloc(
 
 /**
  * @brief Set platform/device IDs by index.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_opencl_platdev_set(
         archi_opencl_platdev_t *platdev, ///< [out] Platform/device IDs.
 
         cl_uint platform_index, ///< [in] Index of a platform.
-        const cl_uint device_index[], ///< [in] Array of indices of devices of the platform.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const cl_uint device_index[] ///< [in] Array of indices of devices of the platform.
 );
 
 #endif // _ARCHI_OPENCL_I_DEVICE_FUN_H_

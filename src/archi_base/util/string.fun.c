@@ -45,14 +45,23 @@ archi_string_hash(
     return hash;
 }
 
+size_t
+archi_string_size(
+        const char *string)
+{
+    if (string == NULL)
+        return 0;
+
+    return strlen(string) + 1;
+}
+
 char*
 archi_string_copy(
         const char *string)
 {
-    if (string == NULL)
+    size_t string_size = archi_string_size(string);
+    if (string_size == 0)
         return NULL;
-
-    size_t string_size = strlen(string) + 1;
 
     char *string_copy = malloc(string_size);
     if (string_copy == NULL)

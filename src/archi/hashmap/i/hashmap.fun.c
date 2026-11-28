@@ -25,6 +25,8 @@
 
 #include "archi/hashmap/i/hashmap.fun.h"
 #include "archi_base/rcpointer.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/size.def.h"
 #include "archi_base/util/string.fun.h"
 
@@ -60,8 +62,7 @@ struct archi_hashmap {
 archi_hashmap_t
 archi_hashmap_alloc(
         archi_hashmap_hash_func_t hash_fn,
-        archi_hashmap_alloc_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_hashmap_alloc_params_t params)
 {
     if (params.capacity == 0)
         params.capacity = ARCHI_HASHMAP_DEFAULT_CAPACITY;
@@ -73,7 +74,7 @@ archi_hashmap_alloc(
                 struct archi_hashmap, nodes, params.capacity));
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate hashmap object");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate hashmap object");
         return NULL;
     }
 
@@ -87,7 +88,6 @@ archi_hashmap_alloc(
     for (size_t i = 0; i < params.capacity; i++)
         hashmap->nodes[i] = NULL;
 
-    ARCHI_ERROR_RESET();
     return hashmap;
 }
 
@@ -98,7 +98,7 @@ archi_hashmap_free(
     if (hashmap == NULL)
         return;
 
-    archi_hashmap_traverse(hashmap, false, archi_hashmap_trav_kv__unset_all, NULL, NULL);
+    archi_hashmap_traverse(hashmap, false, archi_hashmap_trav_kv__unset_all, NULL);
     free(hashmap);
 }
 
@@ -106,12 +106,11 @@ bool
 archi_hashmap_get(
         archi_hashmap_t hashmap,
         const char *key,
-        archi_rcpointer_t *value,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t *value)
 {
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap is NULL");
         return false;
     }
 
@@ -131,8 +130,6 @@ archi_hashmap_get(
         }
     }
 
-    ARCHI_ERROR_RESET();
-
     if (node != NULL)
     {
         if (value != NULL)
@@ -148,17 +145,16 @@ archi_hashmap_set(
         archi_hashmap_t hashmap,
         const char *key,
         archi_rcpointer_t value,
-        archi_hashmap_set_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_hashmap_set_params_t params)
 {
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap is NULL");
         return false;
     }
     else if (key == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap key is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap key is NULL");
         return false;
     }
 
@@ -181,16 +177,13 @@ archi_hashmap_set(
     if (node == NULL) // the key does not exist, need to insert new node
     {
         if (!params.insertion_allowed)
-        {
-            ARCHI_ERROR_RESET();
             return false;
-        }
 
         // Insert the new node
         node = malloc(sizeof(*node));
         if (node == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate hashmap node");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate hashmap node");
             return false;
         }
 
@@ -198,11 +191,11 @@ archi_hashmap_set(
         if (key_copy == NULL)
         {
             free(node);
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate key copy");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate key copy");
             return false;
         }
 
-        if (!archi_rcpointer_claim(&value, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_claim(&value))
         {
             free(key_copy);
             free(node);
@@ -232,18 +225,14 @@ archi_hashmap_set(
     {
         if (!params.update_allowed || ((params.set_fn != NULL) &&
                     !params.set_fn(key, node->value, params.set_fn_data)))
-        {
-            ARCHI_ERROR_RESET();
             return false;
-        }
 
-        if (!archi_rcpointer_replace(&value, node->value, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, node->value))
             return false;
 
         node->value = value;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
@@ -280,17 +269,16 @@ bool
 archi_hashmap_unset(
         archi_hashmap_t hashmap,
         const char *key,
-        archi_hashmap_unset_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_hashmap_unset_params_t params)
 {
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap is NULL");
         return false;
     }
     else if (key == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap key is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap key is NULL");
         return false;
     }
 
@@ -312,10 +300,7 @@ archi_hashmap_unset(
 
     if ((node == NULL) || ((params.unset_fn != NULL) &&
                 !params.unset_fn(key, node->value, params.unset_fn_data)))
-    {
-        ARCHI_ERROR_RESET();
         return false;
-    }
 
     // Remove the node from lists
     archi_hashmap_remove_node(hashmap, node);
@@ -326,7 +311,6 @@ archi_hashmap_unset(
     free(node->key);
     free(node);
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
@@ -335,17 +319,16 @@ archi_hashmap_traverse(
         archi_hashmap_t hashmap,
         bool first_to_last,
         archi_hashmap_trav_kv_func_t trav_fn,
-        void *trav_fn_data,
-        ARCHI_ERROR_PARAM_DECL)
+        void *trav_fn_data)
 {
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap is NULL");
         return false;
     }
     else if (trav_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap traversal function is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap traversal function is NULL");
         return false;
     }
 
@@ -364,7 +347,7 @@ archi_hashmap_traverse(
                 break;
 
             case ARCHI_HASHMAP_TRAV_SET:
-                if (!archi_rcpointer_replace(&action.new_value, node->value, ARCHI_ERROR_PARAM))
+                if (!archi_rcpointer_replace(&action.new_value, node->value))
                     return false;
 
                 node->value = action.new_value;
@@ -380,20 +363,16 @@ archi_hashmap_traverse(
                 break;
 
             default:
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap traversal function returned unknown action type");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap traversal function returned unknown action type");
                 return false;
         }
 
         if (action.interrupt)
-        {
-            ARCHI_ERROR_RESET();
             return false;
-        }
 
         node = following;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 

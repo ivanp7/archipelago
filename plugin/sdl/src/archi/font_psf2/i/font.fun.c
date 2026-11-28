@@ -28,6 +28,8 @@
 #include "archi_base/rcpointer.fun.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -48,37 +50,31 @@ struct archi_font_psf2 {
 
 archi_font_psf2_t
 archi_font_psf2_load(
-        archi_rcpointer_t font_data,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t font_data)
 {
     // Check input pointer
+    if (!archi_pointer_attr_compatible(font_data.attr,
+                ARCHI_POINTER_ATTR__PDATA(sizeof(archi_font_psf2_header_t), char)))
     {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(font_data.attr,
-                    ARCHI_POINTER_ATTR__PDATA(sizeof(archi_font_psf2_header_t), char), &error))
-        {
-            ARCHI_ERROR_SET(error.code, "font data pointer has incorrect attributes: %s", error.message);
-            return NULL;
-        }
+        ARCHI_ERROR_MESSAGE("font data pointer has incorrect attributes: %s",
+                archi_error()->message);
+        return NULL;
     }
+
     if (font_data.cptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "font data pointer is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "font data pointer is NULL");
         return NULL;
     }
 
     size_t font_data_size;
-    {
-        size_t length, stride;
-        archi_pointer_attr_unpk__pdata(font_data.attr, &length, &stride, NULL, NULL);
-        font_data_size = length * stride;
-    }
+    archi_pointer_attr_unpk__pdata(font_data.attr, &font_data_size, NULL, NULL);
 
     // Allocate the font object
     archi_font_psf2_t font = malloc(sizeof(*font));
     if (font == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "couldn't allocate font object");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "couldn't allocate font object");
         return NULL;
     }
 
@@ -89,48 +85,48 @@ archi_font_psf2_load(
     // Check the font header
     if (font->header.magic != ARCHI_FONT_PSF2_MAGIC)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "magic number in font header is incorrect");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "magic number in font header is incorrect");
         goto failure;
     }
     else if (font->header.version != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "version number in font header is incorrect");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "version number in font header is incorrect");
         goto failure;
     }
     else if (font->header.header_size < sizeof(archi_font_psf2_header_t))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "header size in font header is incorrect");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "header size in font header is incorrect");
         goto failure;
     }
     else if (font->header.flags > 1)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "flags in font header are incorrect");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "flags in font header are incorrect");
         goto failure;
     }
     else if (font->header.num_glyphs == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of glyphs in font header is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of glyphs in font header is zero");
         goto failure;
     }
     else if (font->header.bytes_per_glyph == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of bytes per glyph in font header is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of bytes per glyph in font header is zero");
         goto failure;
     }
     else if (font_data_size < font->header.header_size +
             (size_t)font->header.bytes_per_glyph * font->header.num_glyphs)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data size is not enough to fit all font glyphs");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data size is not enough to fit all font glyphs");
         goto failure;
     }
     else if (font->header.height == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "glyph height in font header is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "glyph height in font header is zero");
         goto failure;
     }
     else if (font->header.width == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "glyph width in font header is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "glyph width in font header is zero");
         goto failure;
     }
 
@@ -146,7 +142,7 @@ archi_font_psf2_load(
         font->mapping_table = malloc(sizeof(*font->mapping_table) * NUM_UNICODE_CODE_POINTS);
         if (font->mapping_table == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate font mapping table");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate font mapping table");
             goto failure;
         }
 
@@ -177,12 +173,11 @@ archi_font_psf2_load(
     }
 
     // Increment the font data reference counter
-    if (!archi_rcpointer_claim(&font_data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&font_data))
         goto failure;
 
     font->data = font_data;
 
-    ARCHI_ERROR_RESET();
     return font;
 
 failure:

@@ -26,6 +26,7 @@
 #include "archi/timer/ctx/timer.var.h"
 #include "archi/timer/i/timer.fun.h"
 #include "archi/timer/i/tag.def.h"
+#include "archi/context/i/interface.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
@@ -33,6 +34,7 @@
 #include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 static
@@ -44,38 +46,31 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__timer)
         archi_plist_param_t parsed[] = {
             {.name = "name",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__dptr_n, &name, sizeof(name), NULL}},
+                .assign = {archi_plist_assign__dptr_n, ARCHI_SPAN(name), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
+    };
 
     archi_timer_t timer = archi_timer_alloc(name);
     if (timer == NULL)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate timer");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate timer");
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = timer,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
-    };
+    context_data->ptr = timer;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -89,36 +84,58 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__timer)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__timer)
 {
-    (void) ARCHI_CONTEXT_CALLBACK_PARAM;
-
     if (!call)
     {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "no getter slots are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("reset", ==, slot.name))
-    {
-        if (slot.num_indices != 0)
+        if (!strcmp(slot.name, "name"))
         {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
-        else if (params != NULL)
-        {
-            ARCHI_ERROR_SET(ARCHI__EKEY, "no parameters are accepted");
-            return;
-        }
+            if (slot.num_indices != 0)
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        archi_timer_reset(context->ptr);
+            const char *name = archi_timer_name(context->ptr);
+
+            archi_rcpointer_t value = {
+                .cptr = name,
+                .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+                    ARCHI_POINTER_ATTR__PDATA(archi_string_size(name), char),
+            };
+
+            ARCHI_CONTEXT_YIELD(value);
+        }
+        else
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
     else
     {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
+        if (!strcmp(slot.name, "start"))
+        {
+            if (slot.num_indices != 0)
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-    ARCHI_ERROR_RESET();
+            ARCHI_CONTEXT_ASSERT__CALL_NO_PARAMS();
+
+            archi_timer_start(context->ptr);
+        }
+        else if (!strcmp(slot.name, "stop"))
+        {
+            if (slot.num_indices != 0)
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
+
+            ARCHI_CONTEXT_ASSERT__CALL_NO_PARAMS();
+
+            archi_timer_stop(context->ptr);
+        }
+        else if (!strcmp(slot.name, "reset"))
+        {
+            if (slot.num_indices != 0)
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
+
+            ARCHI_CONTEXT_ASSERT__CALL_NO_PARAMS();
+
+            archi_timer_reset(context->ptr);
+        }
+        else
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
+    }
 }
 
 const archi_context_interface_t

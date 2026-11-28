@@ -34,6 +34,7 @@
 #include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 static
@@ -45,36 +46,29 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__font_psf2)
         archi_plist_param_t parsed[] = {
             {.name = "data",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(sizeof(archi_font_psf2_header_t), char)}},
-                .assign = {archi_plist_assign__rcpointer, &data, sizeof(data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__FONT_PSF2),
+    };
 
-    archi_font_psf2_t font = archi_font_psf2_load(data, ARCHI_ERROR_PARAM);
+    archi_font_psf2_t font = archi_font_psf2_load(data);
     if (font == NULL)
     {
         free(context_data);
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = font,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__FONT_PSF2),
-    };
+    context_data->ptr = font;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -88,46 +82,30 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__font_psf2)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__font_psf2)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("", ==, slot.name))
+    if (!strcmp(slot.name, ""))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
         if ((slot.index[0] < 0) || (slot.index[0] > ARCHI_STRING_UNICODE_CODEPOINT_MAX))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u]",
-                    slot.index[0], ARCHI_STRING_UNICODE_CODEPOINT_MAX);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u]", "0", ARCHI_STRING_UNICODE_CODEPOINT_MAX);
 
         archi_rcpointer_t glyph = archi_font_psf2_glyph(context->ptr, slot.index[0]);
         if (glyph.cptr == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "no glyph exists for codepoint %lli",
+            ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "no glyph exists for codepoint %lli",
                     slot.index[0]);
             return;
         }
 
         ARCHI_CONTEXT_YIELD(glyph);
     }
-    else if (ARCHI_STRING_COMPARE("width", ==, slot.name))
+    else if (!strcmp(slot.name, "width"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         int width = archi_font_psf2_header(context->ptr).width;
 
@@ -139,13 +117,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__font_psf2)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("height", ==, slot.name))
+    else if (!strcmp(slot.name, "height"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         int height = archi_font_psf2_header(context->ptr).height;
 
@@ -158,7 +133,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__font_psf2)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

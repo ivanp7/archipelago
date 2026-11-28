@@ -24,6 +24,8 @@
  */
 
 #include "archi/thread/i/lfqueue.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/size.def.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -68,28 +70,29 @@ struct archi_thread_lfqueue {
 
 archi_thread_lfqueue_t
 archi_thread_lfqueue_alloc(
-        archi_thread_lfqueue_alloc_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_thread_lfqueue_alloc_params_t params)
 {
     // Validate input parameters
     if (params.capacity == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "queue capacity is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "queue capacity is zero");
         return NULL;
     }
     else if ((params.capacity & (params.capacity - 1)) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "queue capacity (%zu) is not a power of two", params.capacity);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "queue capacity (%zu) is not a power of two",
+                params.capacity);
         return NULL;
     }
     else if ((params.capacity - 1) > (archi_thread_lfqueue_count_t)-1) // strictly greater
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "queue capacity (%zu) is bigger than supported", params.capacity);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "queue capacity (%zu) is bigger than supported",
+                params.capacity);
         return NULL;
     }
     else if ((params.elt_size != 0) && ARCHI_SIZE_OVERFLOW(params.capacity, params.elt_size))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "queue buffer size (%zu * %zu) doesn't fit into size_t",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "queue buffer size (%zu * %zu) doesn't fit into size_t",
                 params.capacity, params.elt_size);
         return NULL;
     }
@@ -101,7 +104,7 @@ archi_thread_lfqueue_alloc(
     archi_thread_lfqueue_t queue = malloc(sizeof(*queue));
     if (queue == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate lock-free queue");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate lock-free queue");
         return NULL;
     }
 
@@ -115,7 +118,7 @@ archi_thread_lfqueue_alloc(
         {
             free(queue);
 
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate the buffer of a lock-free queue (%zu bytes)", buffer_size);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate the buffer of a lock-free queue (%zu bytes)", buffer_size);
             return NULL;
         }
     }
@@ -140,7 +143,7 @@ archi_thread_lfqueue_alloc(
         free(queue->buffer);
         free(queue);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of push counters of lock-free queue (%zu bytes)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of push counters of lock-free queue (%zu bytes)",
                 buffer_size);
         return NULL;
     }
@@ -152,7 +155,7 @@ archi_thread_lfqueue_alloc(
         free(queue->buffer);
         free(queue);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of pop counters of lock-free queue (%zu bytes)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of pop counters of lock-free queue (%zu bytes)",
                 buffer_size);
         return NULL;
     }
@@ -167,7 +170,6 @@ archi_thread_lfqueue_alloc(
     atomic_init(&queue->total_push_count, 0);
     atomic_init(&queue->total_pop_count, 0);
 
-    ARCHI_ERROR_RESET();
     return queue;
 }
 
@@ -187,17 +189,16 @@ archi_thread_lfqueue_free(
 bool
 archi_thread_lfqueue_push(
         archi_thread_lfqueue_t queue,
-        const void *value,
-        ARCHI_ERROR_PARAM_DECL)
+        const void *value)
 {
     if (queue == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "lock-free queue is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "lock-free queue is NULL");
         return false;
     }
     else if (value == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to value is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to value is NULL");
         return false;
     }
 
@@ -206,8 +207,6 @@ archi_thread_lfqueue_push(
 
     archi_thread_lfqueue_count2_t total_push_count =
         atomic_load_explicit(&queue->total_push_count, memory_order_relaxed);
-
-    ARCHI_ERROR_RESET();
 
     for (;;)
     {
@@ -245,12 +244,11 @@ archi_thread_lfqueue_push(
 bool
 archi_thread_lfqueue_pop(
         archi_thread_lfqueue_t queue,
-        void *value,
-        ARCHI_ERROR_PARAM_DECL)
+        void *value)
 {
     if (queue == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "lock-free queue is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "lock-free queue is NULL");
         return false;
     }
 
@@ -259,8 +257,6 @@ archi_thread_lfqueue_pop(
 
     archi_thread_lfqueue_count2_t total_pop_count =
         atomic_load_explicit(&queue->total_pop_count, memory_order_relaxed);
-
-    ARCHI_ERROR_RESET();
 
     for (;;)
     {

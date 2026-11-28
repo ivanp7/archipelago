@@ -28,6 +28,8 @@
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/ref_count.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/size.def.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -134,7 +136,7 @@ ARCHI_DESTRUCTOR_FUNC(archi_memory_deallocator)
             },
             .metadata = memory->metadata,
         };
-        archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag, NULL);
+        archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag);
 
         /*********************************/
         interface_ptr->free_fn(alloc_info);
@@ -156,61 +158,62 @@ archi_memory_allocate(
         size_t length,
         size_t stride,
         size_t alignment,
-        size_t ext_alignment,
-
-        ARCHI_ERROR_PARAM_DECL)
+        size_t ext_alignment)
 {
     // Perform necessary checks
-    ARCHI_ERROR_VAR(error);
-
     if (ext_alignment == 0)
         ext_alignment = alignment;
 
-    archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment, &error);
+    archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
+    if (attr == (archi_pointer_attr_t)-1)
+    {
+        ARCHI_ERROR_MESSAGE("memory allocation parameters are invalid: %s", archi_error()->message);
+        return NULL;
+    }
 
     if (length == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory parameter is invalid: length is zero");
-        return NULL;
-    }
-    else if (attr == (archi_pointer_attr_t)-1)
-    {
-        ARCHI_ERROR_SET(error.code, "memory parameter is invalid: %s", error.message);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory allocation parameters are invalid: length is zero");
         return NULL;
     }
     else if (!ARCHI_ALIGNMENT_VALID(ext_alignment))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory parameter is invalid: extended alignment (%#zx) is not a power of two",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "memory allocation parameters are invalid: extended alignment (%#zx) is not a power of two",
                 ext_alignment);
         return NULL;
     }
     else if (ext_alignment < alignment)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory parameter is invalid: extended alignment (%#zx) is less than alignment (%#zx)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "memory allocation parameters are invalid: extended alignment (%#zx) is less than alignment (%#zx)",
                 ext_alignment, alignment);
         return NULL;
     }
 
     // Check the memory interface
-    if (!archi_pointer_valid(interface.p, &error))
+    if (!archi_pointer_valid(interface.p))
     {
-        ARCHI_ERROR_SET(error.code, "memory interface pointer is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory interface pointer is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
-    else if (!archi_pointer_attr_compatible(interface.attr,
-                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY_INTERFACE), &error))
+
+    if (!archi_pointer_attr_compatible(interface.attr,
+                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY_INTERFACE)))
     {
-        ARCHI_ERROR_SET(error.code, "memory interface pointer attributes are incorrect: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory interface pointer attributes are incorrect: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (interface.cptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory interface pointer is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory interface pointer is NULL");
         return NULL;
     }
     else if (ARCHI_POINTER_TO_TRANSIENT_DATA(interface.attr))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory interface is at transient memory");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory interface is at transient memory");
         return NULL;
     }
 
@@ -218,30 +221,32 @@ archi_memory_allocate(
 
     if (interface_ptr->alloc_data_tag > ARCHI_POINTER_ATTR_MAX__DATA_TAG)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory allocation data tag is invalid");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory allocation data tag is invalid");
         return NULL;
     }
     else if (interface_ptr->map_data_tag > ARCHI_POINTER_ATTR_MAX__DATA_TAG)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory mapping data tag is invalid");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory mapping data tag is invalid");
         return NULL;
     }
     else if (interface_ptr->alloc_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory interface doesn't have alloc_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory interface doesn't have alloc_fn()");
         return NULL;
     }
 
     // Check the memory allocation data
-    if (!archi_pointer_valid(alloc_data, &error))
+    if (!archi_pointer_valid(alloc_data))
     {
-        ARCHI_ERROR_SET(error.code, "memory allocation data pointer is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory allocation data pointer is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (!archi_pointer_attr_compatible(alloc_data.attr,
-                archi_pointer_attr__cdata(interface_ptr->alloc_data_tag), &error))
+                archi_pointer_attr__cdata(interface_ptr->alloc_data_tag)))
     {
-        ARCHI_ERROR_SET(error.code, "memory allocation data attributes are incorrect: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory allocation data attributes are incorrect: %s",
+                archi_error()->message);
         return NULL;
     }
 
@@ -249,7 +254,7 @@ archi_memory_allocate(
     archi_memory_t memory = malloc(sizeof(*memory));
     if (memory == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory object");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate memory object");
         return NULL;
     }
 
@@ -267,22 +272,21 @@ archi_memory_allocate(
         archi_refcount_alloc(archi_memory_deallocator, memory);
     if (ref_count == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory reference counter");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate memory reference counter");
         goto failure;
     }
 
     // Allocate the memory itself
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /**************************************************************/
+    ARCHI_ERROR_RESET();
+    /*************************************************************/
     archi_memory_alloc_info_t alloc_info = interface_ptr->alloc_fn(
-            length * stride, ext_alignment, alloc_data.ptr, &error);
-    /**************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+            length * stride, ext_alignment, alloc_data.ptr);
+    /*************************************************************/
 
     if (alloc_info.allocation.ptr == NULL)
     {
-        if (error.code == 0)
-            ARCHI_ERROR_SET(ARCHI__ECONTRACT, "alloc_fn() returned zero status code on failure");
+        if (archi_error()->code == 0)
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT, "alloc_fn() returned zero status code on failure");
         goto failure;
     }
 
@@ -381,7 +385,7 @@ ARCHI_DESTRUCTOR_FUNC(archi_memory_mapping_destructor)
             },
             .metadata = memory->metadata,
         };
-        archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag, NULL);
+        archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag);
 
         archi_memory_map_info_t map_info = {
             .mapping = {
@@ -409,19 +413,18 @@ archi_memory_map(
         archi_pointer_t map_data,
 
         size_t offset,
-        size_t length,
-
-        ARCHI_ERROR_PARAM_DECL)
+        size_t length)
 {
     // Perform necessary checks
     if (memory == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory object is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory object is NULL");
         return NULL;
     }
     else if (offset >= memory->length)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory mapping offset (%zu) out of range (memory length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "memory mapping offset (%zu) out of range (memory length = %zu)",
                 offset, memory->length);
         return NULL;
     }
@@ -430,7 +433,8 @@ archi_memory_map(
         length = memory->length - offset;
     else if (offset + length > memory->length)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory mapping offset+length (%zu + %zu) out of range (memory length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "memory mapping offset+length (%zu + %zu) out of range (memory length = %zu)",
                 offset, length, memory->length);
         return NULL;
     }
@@ -440,22 +444,24 @@ archi_memory_map(
 
     if (interface_ptr->map_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "memory interface doesn't have map_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory interface doesn't have map_fn()");
         return NULL;
     }
 
     // Check the memory mapping data
-    ARCHI_ERROR_VAR(error);
+    ARCHI_ERROR_RESET();
 
-    if (!archi_pointer_valid(map_data, &error))
+    if (!archi_pointer_valid(map_data))
     {
-        ARCHI_ERROR_SET(error.code, "memory mapping data pointer is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory mapping data pointer is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (!archi_pointer_attr_compatible(map_data.attr,
-                archi_pointer_attr__cdata(interface_ptr->map_data_tag), &error))
+                archi_pointer_attr__cdata(interface_ptr->map_data_tag)))
     {
-        ARCHI_ERROR_SET(error.code, "memory mapping data attributes are incorrect: %s", error.message);
+        ARCHI_ERROR_MESSAGE("memory mapping data attributes are incorrect: %s",
+                archi_error()->message);
         return NULL;
     }
 
@@ -463,7 +469,7 @@ archi_memory_map(
     archi_memory_mapping_t mapping = malloc(sizeof(*mapping));
     if (mapping == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory mapping object");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate memory mapping object");
         return NULL;
     }
 
@@ -477,7 +483,7 @@ archi_memory_map(
         archi_refcount_alloc(archi_memory_mapping_destructor, mapping);
     if (ref_count == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory mapping refcounter");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate memory mapping reference counter");
         goto failure;
     }
 
@@ -489,19 +495,19 @@ archi_memory_map(
         },
         .metadata = memory->metadata,
     };
-    archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag, NULL);
+    archi_pointer_attr_unpk__cdata(memory->allocation.attr, &alloc_info.allocation.tag);
 
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /******************************************************************************/
+    ARCHI_ERROR_RESET();
+    /**********************************************************************/
     archi_memory_map_info_t map_info = interface_ptr->map_fn(alloc_info,
-            offset * memory->stride, length * memory->stride, map_data.ptr, &error);
-    /******************************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+            offset * memory->stride, length * memory->stride, map_data.ptr);
+    /**********************************************************************/
 
     if (map_info.mapping.ptr == NULL)
     {
-        if (error.code == 0)
-            ARCHI_ERROR_SET(ARCHI__ECONTRACT, "map_fn() returned zero status code on failure");
+        if (archi_error()->code == 0)
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT,
+                    "map_fn() returned zero status code on failure");
         goto failure;
     }
 
@@ -510,7 +516,7 @@ archi_memory_map(
         .ptr = map_info.mapping.ptr,
         .attr = (map_info.mapping.writable ?
                 ARCHI_POINTEE_MEM__DATA_WRITABLE : ARCHI_POINTEE_MEM__DATA_GENERIC) |
-            archi_pointer_attr__pdata(length, memory->stride, memory->alignment, NULL),
+            archi_pointer_attr__pdata(length, memory->stride, memory->alignment),
         .ref_count = ref_count,
     };
     mapping->metadata = map_info.metadata;

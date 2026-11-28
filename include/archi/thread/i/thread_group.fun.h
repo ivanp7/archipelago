@@ -31,7 +31,6 @@
 #include "archi/thread/i/thread_group.typ.h"
 #include "archi/thread/i/work.typ.h"
 #include "archi/thread/i/callback.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -45,12 +44,13 @@ struct timespec;
  * until the context is destroyed.
  * Threads wait until work is assigned to them.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Thread group.
  */
 archi_thread_group_t
 archi_thread_group_create(
-        archi_thread_group_start_params_t params, ///< [in] Thread group creation parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_thread_group_start_params_t params ///< [in] Thread group creation parameters.
 );
 
 /**
@@ -70,6 +70,8 @@ archi_thread_group_destroy(
  * When all work items are done, the callback function is called from one of the threads
  * (the last one to finish).
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if work has been assigned, false otherwise.
  */
 bool
@@ -79,8 +81,7 @@ archi_thread_group_dispatch(
         archi_thread_group_work_t work, ///< [in] Concurrent work task.
         archi_thread_group_callback_t callback, ///< [in] Concurrent work completion callback.
 
-        archi_thread_group_dispatch_params_t params, ///< [in] Dispatch parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_thread_group_dispatch_params_t params ///< [in] Dispatch parameters.
 );
 
 /**

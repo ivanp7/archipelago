@@ -28,7 +28,6 @@
 #define _ARCHI_EXEC_I_TRANSITION_TYP_H_
 
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
 
 struct archi_dexgraph_node;
@@ -40,8 +39,7 @@ struct archi_dexgraph_node;
  */
 #define ARCHI_DEXGRAPH_TRANSITION_FUNC(func_name)                   \
     const struct archi_dexgraph_node* func_name(                    \
-        archi_pointer_t data, /* [in] Transition function data. */  \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_pointer_t data) /* [in] Transition function data. */
 
 /**
  * @brief Transition function type.

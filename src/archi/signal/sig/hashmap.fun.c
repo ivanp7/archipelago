@@ -46,7 +46,7 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_hashmap_traverse__signal_handler)
     (void) index;
 
     if (!archi_pointer_attr_compatible(value.attr,
-                ARCHI_POINTER_ATTR__PDATA(1, archi_signal_handler_t), NULL))
+                ARCHI_POINTER_ATTR__PDATA(1, archi_signal_handler_t)))
         return (archi_hashmap_trav_action_t){0};
 
     struct archi_hashmap_traverse_data__signal_handler *traverse_data = data;
@@ -66,8 +66,7 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_hashmap_traverse__signal_handler)
 ARCHI_SIGNAL_HANDLER_FUNC(archi_signal_handler__hashmap)
 {
     if (!archi_pointer_attr_compatible(data.attr,
-                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_HANDLER_DATA__HASHMAP),
-                NULL))
+                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_HANDLER_DATA__HASHMAP)))
         return false;
 
     archi_signal_handler_data__hashmap_t *hashmap_data = data.ptr;
@@ -93,7 +92,7 @@ ARCHI_SIGNAL_HANDLER_FUNC(archi_signal_handler__hashmap)
         }
 
         archi_hashmap_traverse(hashmap_data->hashmap, true,
-                archi_hashmap_traverse__signal_handler, &traverse_data, NULL);
+                archi_hashmap_traverse__signal_handler, &traverse_data);
 
         mtx_unlock(&hashmap_data->hashmap_lock);
     }

@@ -26,6 +26,8 @@
 #include "archi/file/i/file.fun.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
+#include "archi_base/error.def.h"
+#include "archi_base/util/errno.fun.h"
 
 #include <fcntl.h> // for open()
 #include <unistd.h> // for close(), ftruncate(), lseek(), read(), write(), fsync()
@@ -35,17 +37,16 @@
 archi_file_descriptor_t
 archi_file_open(
         const char *pathname,
-        archi_file_open_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_open_params_t params)
 {
     if (pathname == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file pathname is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file pathname is NULL");
         return -1;
     }
     else if (!params.readable && !params.writable)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file is neither readable nor writable");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file is neither readable nor writable");
         return -1;
     }
 
@@ -72,69 +73,68 @@ archi_file_open(
         flags |= O_APPEND;
 
     // Create file descriptor
+    errno = 0;
     archi_file_descriptor_t fd = open(pathname, flags, (mode_t)params.mode);
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't open file '%s'", pathname);
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't open file '%s'", pathname);
         return -1;
     }
 
     // Truncate file if necessary
     if (params.truncate && (params.size != 0))
     {
-        int ret = ftruncate(fd, params.size);
-        if (ret != 0)
+        errno = 0;
+        if (ftruncate(fd, params.size) != 0)
         {
+            ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't truncate file '%s'", pathname);
+
             close(fd);
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't truncate file '%s'", pathname);
             return -1;
         }
     }
 
-    ARCHI_ERROR_RESET();
     return fd;
 }
 
-void
+bool
 archi_file_close(
-        archi_file_descriptor_t fd,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_descriptor_t fd)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
-        return;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        return false;
     }
 
-    int ret = close(fd);
-    if (ret != 0)
+    errno = 0;
+    if (close(fd) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't close file descriptor (%i)", fd);
-        return;
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't close file descriptor (%i)", fd);
+        return false;
     }
 
-    ARCHI_ERROR_RESET();
+    return true;
 }
 
 archi_file_descriptor_t
 archi_file_duplicate(
-        archi_file_descriptor_t fd,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_descriptor_t fd)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
         return -1;
     }
 
+    errno = 0;
     archi_file_descriptor_t new_fd = dup(fd);
     if (new_fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't duplicate file descriptor (%i)", fd);
-        return new_fd;
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't duplicate file descriptor (%i)", fd);
+        return -1;
     }
 
-    ARCHI_ERROR_RESET();
     return new_fd;
 }
 
@@ -142,12 +142,11 @@ long long
 archi_file_seek(
         archi_file_descriptor_t fd,
         long long offset,
-        int whence,
-        ARCHI_ERROR_PARAM_DECL)
+        int whence)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
         return -1;
     }
 
@@ -159,7 +158,7 @@ archi_file_seek(
 
         if ((offset < OFF_MIN) || (offset > OFF_MAX))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file offset (%lli) out of range [%lli; %lli]",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file offset (%lli) out of range [%lli; %lli]",
                     offset, OFF_MIN, OFF_MAX);
             return -1;
         }
@@ -169,10 +168,11 @@ archi_file_seek(
 #undef OFF_MSB
     }
 
+    errno = 0;
     off_t tell = lseek(fd, offset, whence);
     if (tell < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't seek file descriptor (%i)", fd);
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't seek file descriptor (%i)", fd);
         return -1;
     }
 
@@ -180,50 +180,44 @@ archi_file_seek(
     {
         if (tell > (off_t)LLONG_MAX)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file offset (%lli) out of range [0; %lli]",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file offset (%lli) out of range [0; %lli]",
                     (long long)tell, LLONG_MAX);
             return -1;
         }
     }
 
-    ARCHI_ERROR_RESET();
     return tell;
 }
 
 size_t
 archi_file_read(
         archi_file_descriptor_t fd,
-        archi_pointer_t destination,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_pointer_t destination)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
         return 0;
     }
-    else if (!ARCHI_POINTER_TO_WRITABLE_DATA(destination.attr) && !ARCHI_POINTER_TO_TRANSIENT_DATA(destination.attr))
+    else if (!ARCHI_POINTER_TO_WRITABLE_DATA(destination.attr) &&
+            !ARCHI_POINTER_TO_TRANSIENT_DATA(destination.attr))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination is not a pointer to writable memory");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "destination is not a pointer to writable or transient data");
         return 0;
     }
 
     size_t length, stride;
-    if (!archi_pointer_attr_unpk__pdata(destination.attr, &length, &stride, NULL, NULL))
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination data type is not primitive");
+    if (!archi_pointer_attr_unpk__pdata(destination.attr, &length, &stride, NULL))
         return 0;
-    }
 
     size_t size = length * stride;
 
     if (size == 0)
-    {
-        ARCHI_ERROR_RESET();
         return 0;
-    }
     else if (size > SSIZE_MAX)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file read size (%zu) is greater than SSIZE_MAX", size);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file read size (%zu) is greater than SSIZE_MAX", size);
         return 0;
     }
 
@@ -232,10 +226,11 @@ archi_file_read(
 
     while (total_read < size)
     {
+        errno = 0;
         ssize_t num_read = read(fd, dest, size - total_read);
         if (num_read < 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "couldn't read data from file descriptor (%i)", fd);
+            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT, "couldn't read data from file descriptor (%i)", fd);
             return total_read;
         }
 
@@ -243,44 +238,36 @@ archi_file_read(
         dest += num_read;
     }
 
-    ARCHI_ERROR_RESET();
     return total_read;
 }
 
 size_t
 archi_file_write(
         archi_file_descriptor_t fd,
-        archi_pointer_t source,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_pointer_t source)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
         return 0;
     }
-    else if (ARCHI_POINTER_TO_FUNCTION(source.attr))
+    else if (!ARCHI_POINTER_TO_DATA(source.attr))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source is not a pointer to readable memory");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source is not a pointer to data");
         return 0;
     }
 
     size_t length, stride;
-    if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, NULL, NULL))
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source data type is not primitive");
+    if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, NULL))
         return 0;
-    }
 
     size_t size = length * stride;
 
     if (size == 0)
-    {
-        ARCHI_ERROR_RESET();
         return 0;
-    }
     else if (size > SSIZE_MAX)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file write size (%zu) is greater than SSIZE_MAX", size);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file write size (%zu) is greater than SSIZE_MAX", size);
         return 0;
     }
 
@@ -289,10 +276,11 @@ archi_file_write(
 
     while (total_written < size)
     {
+        errno = 0;
         ssize_t num_written = write(fd, src, size - total_written);
         if (num_written < 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "couldn't write data to file descriptor (%i)", fd);
+            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT, "couldn't write data to file descriptor (%i)", fd);
             return total_written;
         }
 
@@ -300,28 +288,26 @@ archi_file_write(
         src += num_written;
     }
 
-    ARCHI_ERROR_RESET();
     return total_written;
 }
 
-void
+bool
 archi_file_sync(
-        archi_file_descriptor_t fd,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_descriptor_t fd)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
-        return;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        return false;
     }
 
-    int ret = fsync(fd);
-    if (ret != 0)
+    errno = 0;
+    if (fsync(fd) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't sync file descriptor (%i)", fd);
-        return;
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't sync file descriptor (%i)", fd);
+        return false;
     }
 
-    ARCHI_ERROR_RESET();
+    return true;
 }
 

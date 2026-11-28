@@ -32,9 +32,9 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 #include <stdint.h> // for uintmax_t
 
 
@@ -48,51 +48,44 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__library)
         archi_plist_param_t parsed[] = {
             {.name = "pathname",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__dptr_n, &pathname, sizeof(pathname), NULL}},
+                .assign = {archi_plist_assign__dptr_n, ARCHI_SPAN(pathname), NULL}},
             {.name = "params",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_library_load_params_t)}},
-                .assign = {archi_plist_assign__value, &library_load_params, sizeof(library_load_params), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(library_load_params), NULL}},
             {.name = "lazy",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &library_load_params.lazy, sizeof(library_load_params.lazy), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(library_load_params.lazy), NULL}},
             {.name = "global",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &library_load_params.global, sizeof(library_load_params.global), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(library_load_params.global), NULL}},
             {.name = "flags",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &library_load_params.flags, sizeof(library_load_params.flags), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(library_load_params.flags), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__LIBRARY_HANDLE),
+    };
 
-    archi_library_handle_t library = archi_library_load(pathname, library_load_params, ARCHI_ERROR_PARAM);
+    archi_library_handle_t library = archi_library_load(pathname, library_load_params);
     if (library == NULL)
     {
         free(context_data);
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = library,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__LIBRARY_HANDLE),
-    };
+    context_data->ptr = library;
 
     // Initialize manager pointers in the loaded library
     archi_library_initialize(library);
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -107,10 +100,7 @@ static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
 {
     if (slot.num_indices != 0)
-    {
-        ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
     // Extract symbol name and type
     bool function;
@@ -127,10 +117,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
             symbol_name = &slot.name[9];
         }
         else
-        {
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
 
     // Compute symbol attributes
@@ -148,25 +135,26 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
             archi_plist_param_t parsed[] = {
                 {.name = "tag",
                     .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)}},
-                    .assign = {archi_plist_assign__value, &tag, sizeof(tag), &tag_set}},
+                    .assign = {archi_plist_assign__value, ARCHI_SPAN(tag), &tag_set}},
                 {.name = "length",
                     .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                    .assign = {archi_plist_assign__value, &length, sizeof(length), &length_stride_alignment_set}},
+                    .assign = {archi_plist_assign__value, ARCHI_SPAN(length), &length_stride_alignment_set}},
                 {.name = "stride",
                     .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                    .assign = {archi_plist_assign__value, &stride, sizeof(stride), &length_stride_alignment_set}},
+                    .assign = {archi_plist_assign__value, ARCHI_SPAN(stride), &length_stride_alignment_set}},
                 {.name = "alignment",
                     .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                    .assign = {archi_plist_assign__value, &alignment, sizeof(alignment), &length_stride_alignment_set}},
+                    .assign = {archi_plist_assign__value, ARCHI_SPAN(alignment), &length_stride_alignment_set}},
                 {0},
             };
 
-            if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+            if (!archi_plist_parse(&params->n, true, parsed, false))
                 return;
 
             if (tag_set && length_stride_alignment_set)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data symbol can't have tag specified simultaneously with length/stride/alignment");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "data symbol can't have tag specified simultaneously with length/stride/alignment");
                 return;
             }
         }
@@ -175,11 +163,11 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
             archi_plist_param_t parsed[] = {
                 {.name = "tag",
                     .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)}},
-                    .assign = {archi_plist_assign__value, &tag, sizeof(tag), &tag_set}},
+                    .assign = {archi_plist_assign__value, ARCHI_SPAN(tag), &tag_set}},
                 {0},
             };
 
-            if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+            if (!archi_plist_parse(&params->n, true, parsed, false))
                 return;
         }
     }
@@ -187,56 +175,39 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
     if (!function)
     {
         if (length_stride_alignment_set) // primitive data
-        {
-            ARCHI_ERROR_VAR(error);
-
-            symbol_attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-                archi_pointer_attr__pdata(length, stride, alignment, &error);
-            if (symbol_attr == (archi_pointer_attr_t)-1)
-            {
-                ARCHI_ERROR_SET(error.code, "primitive data pointer attributes are invalid: %s", error.message);
-                return;
-            }
-        }
+            symbol_attr = archi_pointer_attr__pdata(length, stride, alignment);
         else // complex data
-        {
-            symbol_attr = ARCHI_POINTEE_MEM__DATA_GENERIC | archi_pointer_attr__cdata(tag);
-            if (symbol_attr == (archi_pointer_attr_t)-1)
-            {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "complex data type tag (%#jx) exceeds maximum value",
-                        (uintmax_t)tag);
-                return;
-            }
-        }
+            symbol_attr = archi_pointer_attr__cdata(tag);
+
+        if (symbol_attr == (archi_pointer_attr_t)-1)
+            return;
+
+        symbol_attr |= ARCHI_POINTEE_MEM__DATA_GENERIC;
     }
     else
     {
         symbol_attr = archi_pointer_attr__func(tag);
+
         if (symbol_attr == 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "function type tag (%#jx) exceeds maximum value",
-                    (uintmax_t)tag);
             return;
-        }
     }
 
     // Extract the symbol
+    ARCHI_ERROR_RESET();
+
     archi_rcpointer_t symbol = {
         .ptr = archi_library_get_symbol(context->ptr, symbol_name),
         .attr = symbol_attr,
         .ref_count = ARCHI_CONTEXT_REF_COUNT,
     };
 
-    if (symbol.ptr == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "symbol '%s' not found", symbol_name);
+    if (archi_error()->code != 0)
         return;
-    }
 
-    ARCHI_ERROR_VAR(error);
-    if (!archi_pointer_valid(symbol.p, &error))
+    if (!archi_pointer_valid(symbol.p))
     {
-        ARCHI_ERROR_SET(error.code, "symbol '%s' pointer is invalid: %s", symbol_name, error.message);
+        ARCHI_ERROR_MESSAGE("pointer to symbol '%s' is invalid: %s",
+                symbol_name, archi_error()->message);
         return;
     }
 

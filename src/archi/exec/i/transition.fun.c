@@ -26,30 +26,29 @@
 #include "archi/exec/i/transition.fun.h"
 #include "archi/exec/i/tag.def.h"
 #include "archi_base/pointer.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 
 const struct archi_dexgraph_node*
 archi_dexgraph_transition_target(
-        archi_dexgraph_transition_t transition,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_dexgraph_transition_t transition)
 {
     if (transition.function != NULL)
     {
-        ARCHI_ERROR_UNSET();
-        /*************************************************************/
-        return transition.function(transition.data, ARCHI_ERROR_PARAM);
-        /*************************************************************/
+        /******************************************/
+        return transition.function(transition.data);
+        /******************************************/
     }
     else
     {
         if (!archi_pointer_attr_compatible(transition.data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_NODE), NULL))
+                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_NODE)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "transition data is not a node");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "transition data is not a node");
             return NULL;
         }
 
-        ARCHI_ERROR_RESET();
         return transition.data.cptr;
     }
 }

@@ -29,7 +29,6 @@
 
 #include "archi/thread/i/handle.typ.h"
 #include "archi/thread/i/lfqueue.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -37,12 +36,13 @@
 /**
  * @brief Create lock-free queue.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Lock-free queue handle, or NULL in case of error.
  */
 archi_thread_lfqueue_t
 archi_thread_lfqueue_alloc(
-        archi_thread_lfqueue_alloc_params_t params, ///< [in] Lock-free queue parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_thread_lfqueue_alloc_params_t params ///< [in] Lock-free queue parameters.
 );
 
 /**
@@ -56,13 +56,14 @@ archi_thread_lfqueue_free(
 /**
  * @brief Push value to lock-free queue.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if element was pushed to queue, false if queue was full.
  */
 bool
 archi_thread_lfqueue_push(
         archi_thread_lfqueue_t queue, ///< [in] Queue to push value to.
-        const void *value, ///< [in] Pointer to pushed value.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const void *value ///< [in] Pointer to pushed value.
 );
 
 /**
@@ -70,13 +71,14 @@ archi_thread_lfqueue_push(
  *
  * `value` may be NULL.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if element was popped from queue, false if queue was empty.
  */
 bool
 archi_thread_lfqueue_pop(
         archi_thread_lfqueue_t queue, ///< [in] Queue to pop value from.
-        void *value, ///< [out] Memory to write popped value to.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        void *value ///< [out] Memory to write popped value to.
 );
 
 /**

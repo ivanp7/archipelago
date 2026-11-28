@@ -28,7 +28,6 @@
 #define _ARCHI_EXEC_I_OPERATION_FUN_H_
 
 #include "archi/exec/i/operation.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -40,8 +39,7 @@
  */
 void
 archi_dexgraph_operation_call(
-        archi_dexgraph_operation_t operation, ///< [in] Operation.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_dexgraph_operation_t operation ///< [in] Operation.
 );
 
 /*****************************************************************************/
@@ -87,8 +85,7 @@ archi_dexgraph_operation_seq_elt(
  */
 void
 archi_dexgraph_operation_seq_call(
-        const archi_dexgraph_operation_seq_t *sequence, ///< [in] Operation sequence.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const archi_dexgraph_operation_seq_t *sequence ///< [in] Operation sequence.
 );
 
 #endif // _ARCHI_EXEC_I_OPERATION_FUN_H_

@@ -1696,10 +1696,20 @@ class TimerContext(ContextWhitelist):
     class InitParameters(ParametersWhitelist):
         PARAMS = {'name': _TYPE_STRING}
 
+    class StartCallParameters(ParametersWhitelist):
+        PARAMS = {}
+
+    class StopCallParameters(ParametersWhitelist):
+        PARAMS = {}
+
     class ResetCallParameters(ParametersWhitelist):
         PARAMS = {}
 
-    CALL_SLOTS = {'reset': (None, ResetCallParameters)}
+    GETTER_SLOTS = {'name': _TYPE_STRING}
+
+    CALL_SLOTS = {'start': (None, StartCallParameters),
+                  'stop': (None, StopCallParameters),
+                  'reset': (None, ResetCallParameters)}
 
 ##############################################################################
 # Built-in symbol types

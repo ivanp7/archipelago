@@ -28,7 +28,6 @@
 #define _ARCHI_BASE_UTIL_CHECK_TYP_H_
 
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -36,12 +35,13 @@
 /**
  * @brief Signature of a value check function.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if the value passes the check, false otherwise.
  */
 #define ARCHI_VALUE_CHECK_FUNC(func_name)   bool func_name( \
         archi_pointer_t value, /* [in] Value to check. */   \
-        const void *data, /* [in] Function data. */         \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *data) /* [in] Function data. */
 
 /**
  * @brief Value check function type.

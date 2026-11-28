@@ -28,9 +28,11 @@
 #define _ARCHI_BASE_UTIL_PLIST_TYP_H_
 
 #include "archi_base/rcpointer.typ.h"
+#include "archi_base/util/span.typ.h"
 #include "archi_base/util/string.typ.h"
 #include "archi_base/util/check.typ.h"
 
+#include <stddef.h> // for size_t
 #include <stdbool.h>
 
 
@@ -38,8 +40,7 @@
  * @brief Signature of a parameter value assignment function.
  */
 #define ARCHI_PLIST_ASSIGN_FUNC(func_name)  void func_name( \
-        void *dest, /* [in] Destination. */                 \
-        size_t size, /* [in] Destination size in bytes. */  \
+        archi_span_t dest, /* [in] Destination. */          \
         archi_rcpointer_t value) /* [in] Parameter value. */
 
 /**
@@ -65,8 +66,7 @@ typedef struct archi_plist_param {
 
     struct {
         archi_plist_assign_func_t fn; ///< Function.
-        void *to; ///< Destination.
-        size_t sz; ///< Destination size in bytes.
+        archi_span_t to; ///< Destination.
         bool *flag; ///< Whether the parameter was set.
     } assign; ///< Value assignment.
 

@@ -27,65 +27,49 @@
 #include "archi/exec/i/node.typ.h"
 #include "archi/exec/i/operation.fun.h"
 #include "archi/exec/i/transition.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 
 const archi_dexgraph_node_t*
 archi_dexgraph_execute_node(
-        const archi_dexgraph_node_t *node,
-        ARCHI_ERROR_PARAM_DECL)
+        const archi_dexgraph_node_t *node)
 {
     if (node == NULL)
-    {
-        ARCHI_ERROR_RESET();
         return NULL;
-    }
 
-    archi_error_t error;
+    ARCHI_ERROR_RESET();
 
     // Execute the node operation
-    archi_dexgraph_operation_call(node->operation, &error);
-
-    if (error.code != 0)
-        goto finish;
+    archi_dexgraph_operation_call(node->operation);
+    if (archi_error()->code != 0)
+        return node;
 
     // Execute the node transition
-    node = archi_dexgraph_transition_target(node->transition, &error);
-
-    if (error.code != 0)
-        goto finish;
-
-finish:
-    ARCHI_ERROR_ASSIGN(error);
-    return node;
+    return archi_dexgraph_transition_target(node->transition);
 }
 
 void
 archi_dexgraph_execute(
-        const archi_dexgraph_node_t *node,
-        ARCHI_ERROR_PARAM_DECL)
+        const archi_dexgraph_node_t *node)
 {
-    archi_error_t error;
-    ARCHI_ERROR_VAR_RESET(&error);
+    ARCHI_ERROR_RESET();
 
     while (node != NULL)
     {
-        const archi_dexgraph_node_t *successor = archi_dexgraph_execute_node(node, &error);
+        const archi_dexgraph_node_t *successor = archi_dexgraph_execute_node(node);
 
-        if (error.code == 0)
+        if (archi_error()->code == 0)
             node = successor;
         else
         {
             if (node->name != NULL)
-                ARCHI_ERROR_VAR_MODIFY(&error, error.code, "DEG node \"%s\" -> %s",
-                        node->name, error.message);
+                ARCHI_ERROR_MESSAGE("DEG node \"%s\" -> %s", node->name, archi_error()->message);
             else
-                ARCHI_ERROR_VAR_MODIFY(&error, error.code, "DEG -> %s",
-                        error.message);
+                ARCHI_ERROR_MESSAGE("DEG -> %s", archi_error()->message);
 
             break;
         }
     }
-
-    ARCHI_ERROR_ASSIGN(error);
 }
 

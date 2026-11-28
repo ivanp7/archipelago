@@ -30,43 +30,49 @@
 #include "archi/file/i/handle.typ.h"
 #include "archi/file/i/file.typ.h"
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
  * @brief Open a file.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return File descriptor.
  */
 archi_file_descriptor_t
 archi_file_open(
         const char *pathname, ///< [in] Path to opened file.
-        archi_file_open_params_t params, ///< [in] File opening parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_open_params_t params ///< [in] File opening parameters.
 );
 
 /**
  * @brief Close a file descriptor.
+ *
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return True on success, otherwise false.
  */
-void
+bool
 archi_file_close(
-        archi_file_descriptor_t fd, ///< [in] File descriptor.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_descriptor_t fd ///< [in] File descriptor.
 );
 
 /**
  * @brief Create a duplicate descriptor of a file.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return New file descriptor.
  */
 archi_file_descriptor_t
 archi_file_duplicate(
-        archi_file_descriptor_t fd, ///< [in] File descriptor.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_descriptor_t fd ///< [in] File descriptor.
 );
 
 /**
  * @brief Reposition read/write file offset.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Offset in bytes from the beginning of the file.
  */
@@ -74,41 +80,45 @@ long long
 archi_file_seek(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
         long long offset, ///< [in] Offset in bytes relative to location specified by whence.
-        int whence, ///< [in] Location specifier as in fseek().
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        int whence ///< [in] Location specifier as in fseek().
 );
 
 /**
  * @brief Read data from file.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Number of bytes read.
  */
 size_t
 archi_file_read(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_pointer_t destination, ///< [in,out] Destination buffer.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_t destination ///< [in,out] Destination buffer.
 );
 
 /**
  * @brief Write data to file.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Number of bytes written.
  */
 size_t
 archi_file_write(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_pointer_t source, ///< [in] Source buffer.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_t source ///< [in] Source buffer.
 );
 
 /**
  * @brief Synchronize file state with storage device.
+ *
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return True on success, otherwise false.
  */
-void
+bool
 archi_file_sync(
-        archi_file_descriptor_t fd, ///< [in] File descriptor.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_descriptor_t fd ///< [in] File descriptor.
 );
 
 #endif // _ARCHI_FILE_I_FILE_FUN_H_

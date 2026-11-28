@@ -24,7 +24,7 @@
  */
 
 #include "archi/opencl/ctx/kernel.var.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 #include "archi/opencl/i/tag.def.h"
 #include "archi/context/i/interface.def.h"
 #include "archi_base/rcpointer.fun.h"
@@ -37,6 +37,7 @@
 #include <CL/cl.h>
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp(), strlen()
 
 
 struct archi_context_data__opencl_kernel {
@@ -58,44 +59,37 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_new)
         archi_plist_param_t parsed[] = {
             {.name = "program",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_PROGRAM)}},
-                .assign = {archi_plist_assign__rcpointer, &program, sizeof(program), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(program), NULL}},
             {.name = "name",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(2, char)}},
-                .assign = {archi_plist_assign__dptr, &kernel_name, sizeof(kernel_name), NULL}},
+                .assign = {archi_plist_assign__dptr, ARCHI_SPAN(kernel_name), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (program.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL program is not specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL program is not specified");
         return NULL;
     }
     else if (kernel_name == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL kernel name is not specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL kernel name is not specified");
         return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__opencl_kernel *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__opencl_kernel){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__opencl_kernel){
         .kernel = {
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_KERNEL),
         },
     };
 
-    if (!archi_rcpointer_claim(&program, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&program))
         goto failure;
 
     context_data->ref_program = program;
@@ -103,7 +97,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_new)
     context_data->kernel_name = archi_string_copy(kernel_name);
     if (context_data->kernel_name == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate kernel name copy");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate kernel name copy");
         goto failure;
     }
 
@@ -113,8 +107,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_new)
 
     if (context_data->kernel.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an OpenCL kernel: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't create an OpenCL kernel");
         goto failure;
     }
 
@@ -123,12 +116,10 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_new)
             sizeof(context_data->num_arguments), &context_data->num_arguments, NULL);
     if (ret != CL_SUCCESS)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract number of OpenCL kernel arguments: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract number of OpenCL kernel arguments");
         goto failure;
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -150,29 +141,22 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_clone)
         archi_plist_param_t parsed[] = {
             {.name = "kernel",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_KERNEL)}},
-                .assign = {archi_plist_assign__rcpointer, &source_kernel, sizeof(source_kernel), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(source_kernel), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (source_kernel.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL kernel is not specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL kernel is not specified");
         return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__opencl_kernel *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__opencl_kernel){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__opencl_kernel){
         .kernel = {
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_KERNEL),
@@ -190,8 +174,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_clone)
 
     if (context_data->kernel.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't clone an OpenCL kernel: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't clone an OpenCL kernel");
         goto failure;
     }
 
@@ -201,34 +184,34 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_clone)
 
     if (ret != CL_SUCCESS)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract an OpenCL program from kernel: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract an OpenCL program from kernel");
         goto failure;
     }
 
     // Obtain the kernel name
     {
         size_t name_len;
-        ret = clGetKernelInfo(context_data->kernel.ptr, CL_KERNEL_FUNCTION_NAME, 0, NULL, &name_len);
+        ret = clGetKernelInfo(context_data->kernel.ptr, CL_KERNEL_FUNCTION_NAME,
+                0, NULL, &name_len);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract size of the name of an OpenCL kernel: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract size of the name of an OpenCL kernel");
             goto failure;
         }
 
         context_data->kernel_name = malloc(name_len);
         if (context_data->kernel_name == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate kernel name buffer (size = %zu)", name_len);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate kernel name buffer (size = %zu)", name_len);
             goto failure;
         }
 
-        ret = clGetKernelInfo(context_data->kernel.ptr, CL_KERNEL_FUNCTION_NAME, name_len, context_data->kernel_name, NULL);
+        ret = clGetKernelInfo(context_data->kernel.ptr, CL_KERNEL_FUNCTION_NAME,
+                name_len, context_data->kernel_name, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract name of an OpenCL kernel: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract name of an OpenCL kernel");
             goto failure;
         }
     }
@@ -238,12 +221,10 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_kernel_clone)
             sizeof(context_data->num_arguments), &context_data->num_arguments, NULL);
     if (ret != CL_SUCCESS)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract number of OpenCL kernel arguments: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract number of OpenCL kernel arguments");
         goto failure;
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -258,8 +239,7 @@ failure:
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_kernel)
 {
-    struct archi_context_data__opencl_kernel *context_data =
-        (struct archi_context_data__opencl_kernel*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_kernel);
 
     clReleaseKernel(context_data->kernel.ptr);
     if (context_data->ref_program.ref_count != ARCHI_CONTEXT_REF_COUNT)
@@ -271,34 +251,20 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_kernel)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_kernel)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_kernel);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__opencl_kernel *context_data =
-        (struct archi_context_data__opencl_kernel*)context;
-
-    if (ARCHI_STRING_COMPARE("program", ==, slot.name))
+    if (!strcmp(slot.name, "program"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(context_data->ref_program);
     }
-    else if (ARCHI_STRING_COMPARE("name", ==, slot.name))
+    else if (!strcmp(slot.name, "name"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_rcpointer_t value = {
             .ptr = context_data->kernel_name,
@@ -309,13 +275,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_kernel)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("num_args", ==, slot.name))
+    else if (!strcmp(slot.name, "num_args"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         cl_uint num_arguments = context_data->num_arguments;
 
@@ -328,168 +291,116 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_kernel)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__opencl_kernel)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_kernel);
 
-    struct archi_context_data__opencl_kernel *context_data =
-        (struct archi_context_data__opencl_kernel*)context;
-
-    if (ARCHI_STRING_COMPARE("arg.local_mem_size", ==, slot.name))
+    if (!strcmp(slot.name, "arg.local_mem_size"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a size");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a size");
             return;
         }
 
         archi_context_slot_index_t arg_index = slot.index[0];
         if ((arg_index < 0) || ((size_t)arg_index >= context_data->num_arguments))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u)",
-                        arg_index, context_data->num_arguments);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u)", "0", context_data->num_arguments);
 
         size_t arg_size = *(size_t*)value.ptr;
 
         cl_int ret = clSetKernelArg(context_data->kernel.ptr, arg_index, arg_size, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't set OpenCL kernel argument #%lli: error %i (%s)",
-                    arg_index, ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't set OpenCL kernel argument #%lli", arg_index);
             return;
         }
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("arg.value", ==, slot.name))
+    else if (!strcmp(slot.name, "arg.value"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
         size_t length, stride;
 
-        if (!archi_pointer_attr_unpk__pdata(value.attr,
-                    &length, &stride, NULL, ARCHI_ERROR_PARAM))
+        if (!archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, NULL))
             return;
 
         archi_context_slot_index_t arg_index = slot.index[0];
         if ((arg_index < 0) || ((size_t)arg_index >= context_data->num_arguments))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u)",
-                        arg_index, context_data->num_arguments);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u)", "0", context_data->num_arguments);
 
-        cl_int ret = clSetKernelArg(context_data->kernel.ptr, arg_index,
-                length * stride, value.ptr);
+        cl_int ret = clSetKernelArg(context_data->kernel.ptr, arg_index, length * stride, value.ptr);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't set OpenCL kernel argument #%lli: error %i (%s)",
-                    arg_index, ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't set OpenCL kernel argument #%lli", arg_index);
             return;
         }
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("arg.mem_object", ==, slot.name))
+    else if (!strcmp(slot.name, "arg.mem_object"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_MEM_OBJECT), NULL))
+                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_MEM_OBJECT)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a memory object");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a memory object");
             return;
         }
 
         archi_context_slot_index_t arg_index = slot.index[0];
         if ((arg_index < 0) || ((size_t)arg_index >= context_data->num_arguments))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u)",
-                        arg_index, context_data->num_arguments);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u)", "0", context_data->num_arguments);
 
         cl_int ret = clSetKernelArg(context_data->kernel.ptr, arg_index, sizeof(cl_mem), value.ptr);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't set OpenCL kernel argument #%lli: error %i (%s)",
-                    arg_index, ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't set OpenCL kernel argument #%lli", arg_index);
             return;
         }
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("arg.svm_ptr", ==, slot.name))
+    else if (!strcmp(slot.name, "arg.svm_ptr"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    archi_pointer_attr__cdata(0), NULL))
+                    archi_pointer_attr__cdata(0)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
         archi_context_slot_index_t arg_index = slot.index[0];
         if ((arg_index < 0) || ((size_t)arg_index >= context_data->num_arguments))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u)",
-                        arg_index, context_data->num_arguments);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u)", "0", context_data->num_arguments);
 
         cl_int ret = clSetKernelArgSVMPointer(context_data->kernel.ptr, arg_index, value.ptr);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't set OpenCL kernel argument #%lli (SVM): error %i (%s)",
-                    arg_index, ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't set OpenCL kernel argument #%lli (SVM)", arg_index);
             return;
         }
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("exec_info.svm_ptrs", ==, slot.name))
+    else if (!strcmp(slot.name, "exec_info.svm_ptrs"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t length, stride;
 
-        if (!archi_pointer_attr_unpk__pdata(value.attr,
-                    &length, &stride, NULL, ARCHI_ERROR_PARAM))
+        if (!archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, NULL))
             return;
         else if (stride != sizeof(void*))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not an array of data pointers");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not an array of data pointers");
             return;
         }
 
@@ -499,15 +410,12 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__opencl_kernel)
                 length * stride, value.ptr);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't set OpenCL kernel SVM pointers: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't set OpenCL kernel SVM pointers");
             return;
         }
-
-        ARCHI_ERROR_RESET();
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

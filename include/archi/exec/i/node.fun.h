@@ -27,9 +27,6 @@
 #ifndef _ARCHI_EXEC_I_NODE_FUN_H_
 #define _ARCHI_EXEC_I_NODE_FUN_H_
 
-#include "archi_base/error.typ.h"
-
-
 struct archi_dexgraph_node;
 
 /**
@@ -40,12 +37,13 @@ struct archi_dexgraph_node;
  *
  * Then, the transition is used to determine the successor node.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to the successor node, or to the current node in case of error.
  */
 const struct archi_dexgraph_node*
 archi_dexgraph_execute_node(
-        const struct archi_dexgraph_node *node, ///< [in] Node.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const struct archi_dexgraph_node *node ///< [in] Node.
 );
 
 /**
@@ -56,11 +54,12 @@ archi_dexgraph_execute_node(
  * 2. execute the current node transition function;
  * 3. update the current node;
  * 4. repeat until the current node is NULL.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_dexgraph_execute(
-        const struct archi_dexgraph_node *node, ///< [in] Entry node.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const struct archi_dexgraph_node *node ///< [in] Entry node.
 );
 
 #endif // _ARCHI_EXEC_I_NODE_FUN_H_

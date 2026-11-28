@@ -44,29 +44,12 @@ archi_app_manager_initialize__env(void)
         return false;
 
 #ifndef __STDC_NO_THREADS__
-    archi_manager__env.getenv_lock = malloc(sizeof(*archi_manager__env.getenv_lock));
-    if (archi_manager__env.getenv_lock == NULL)
-        goto failure_alloc_lock;
-
-    {
-        int ret = mtx_init(archi_manager__env.getenv_lock, mtx_plain);
-        if (ret != thrd_success)
-            goto failure_init_lock;
-    }
+    if (mtx_init(&archi_manager__env.getenv_lock, mtx_plain) != thrd_success)
+        return false;
 #endif
 
     archi_manager__env.initialized = true;
     return true;
-
-#ifndef __STDC_NO_THREADS__
-failure_init_lock:
-    free(archi_manager__env.getenv_lock);
-
-failure_alloc_lock:
-    archi_manager__env = (struct archi_env_manager){0};
-
-    return false;
-#endif
 }
 
 void
@@ -76,8 +59,7 @@ archi_app_manager_finalize__env(void)
         return;
 
 #ifndef __STDC_NO_THREADS__
-    mtx_destroy(archi_manager__env.getenv_lock);
-    free(archi_manager__env.getenv_lock);
+    mtx_destroy(&archi_manager__env.getenv_lock);
 #endif
 
     archi_manager__env = (struct archi_env_manager){0};

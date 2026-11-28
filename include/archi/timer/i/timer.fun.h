@@ -35,6 +35,8 @@
 /**
  * @brief Allocate a timer.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Timer context.
  */
 archi_timer_t
@@ -52,6 +54,8 @@ archi_timer_free(
 
 /**
  * @brief Reset a timer.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_timer_reset(
@@ -60,6 +64,8 @@ archi_timer_reset(
 
 /**
  * @brief Record time of a timer run.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True on success, otherwise false.
  */
@@ -72,6 +78,8 @@ archi_timer_record(
 /**
  * @brief Start a timer.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if the timer has been started, false if the timer was already in the started state.
  */
 bool
@@ -81,6 +89,8 @@ archi_timer_start(
 
 /**
  * @brief Stop a timer.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Number of seconds passed since the timer start.
  */

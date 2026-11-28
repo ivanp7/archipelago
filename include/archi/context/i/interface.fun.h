@@ -32,7 +32,6 @@
 #include "archi/context/i/callback.typ.h"
 #include "archi_base/rcpointer.typ.h"
 #include "archi_base/krcvlist.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -69,14 +68,14 @@ archi_context_data(
  * If (1) is violated by setting non-zero error code, it is ignored.
  * If (2) is violated by setting zero error code, code for generic failure is set instead.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Handle of a new initialized context.
  */
 archi_context_t
 archi_context_initialize(
         archi_rcpointer_t interface, ///< [in] Context interface.
-        const archi_krcvlist_t *params, ///< [in] Initialization parameters.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const archi_krcvlist_t *params ///< [in] Initialization parameters.
 );
 
 /**
@@ -103,14 +102,14 @@ archi_context_finalize(
  * Empty slot is processed in a special way. In this case,
  * `archi_context_data(context)` is provided to the callback,
  * and `eval_fn` function from the interface is not called.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_get(
         archi_context_t context, ///< [in] Context.
         archi_context_slot_t slot, ///< [in] Slot designator.
-        archi_context_callback_t callback, ///< [in] Output callback.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_callback_t callback ///< [in] Output callback.
 );
 
 /**
@@ -120,42 +119,42 @@ archi_context_get(
  * with `call` set to true.
  *
  * Empty slot is allowed and not processed in a special way.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_call(
         archi_context_t context, ///< [in] Context.
         archi_context_slot_t slot, ///< [in] Slot designator.
         const archi_krcvlist_t *params, ///< [in] Call parameters.
-        archi_context_callback_t callback, ///< [in] Output callback.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_callback_t callback ///< [in] Output callback.
 );
 
 /**
  * @brief Set value to context slot.
  *
- * Setting empty slot is not allowed.
+ * Setting the empty slot is not allowed.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_set(
         archi_context_t context, ///< [in] Context.
         archi_context_slot_t slot, ///< [in] Slot designator.
-        archi_rcpointer_t value, ///< [in] Value to set.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t value ///< [in] Value to set.
 );
 
 /**
  * @brief Unset context slot.
  *
- * Unsetting empty slot is not allowed.
+ * Unsetting the empty slot is not allowed.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_unset(
         archi_context_t context, ///< [in] Context.
-        archi_context_slot_t slot, ///< [in] Slot designator.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_slot_t slot ///< [in] Slot designator.
 );
 
 /*****************************************************************************/
@@ -164,6 +163,8 @@ archi_context_unset(
  * @brief Get value from source context/slot and set it to destination context/slot.
  *
  * Destination slot cannot be empty.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_set_from_get(
@@ -172,15 +173,15 @@ archi_context_set_from_get(
 
         archi_context_t src_context,   ///< [in] Source context.
         archi_context_slot_t src_slot, ///< [in] Source slot designator.
-        bool weak_ref, ///< [in] Whether to reset reference counter of the source value.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool weak_ref ///< [in] Whether to reset reference counter of the source value.
 );
 
 /**
  * @brief Get call result from source context/slot and set it to destination context/slot.
  *
  * Destination slot cannot be empty.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_set_from_call(
@@ -190,9 +191,7 @@ archi_context_set_from_call(
         archi_context_t src_context, ///< [in] Source context.
         archi_context_slot_t src_slot, ///< [in] Source slot designator.
         const archi_krcvlist_t *src_params, ///< [in] Source call parameters.
-        bool weak_ref, ///< [in] Whether to reset reference counter of the source value.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool weak_ref ///< [in] Whether to reset reference counter of the source value.
 );
 
 #endif // _ARCHI_CONTEXT_I_INTERFACE_FUN_H_

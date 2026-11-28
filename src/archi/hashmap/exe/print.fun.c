@@ -26,6 +26,7 @@
 #include "archi/hashmap/exe/print.fun.h"
 #include "archi/hashmap/i/hashmap.fun.h"
 #include "archi/hashmap/i/tag.def.h"
+#include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/ref_count.fun.h"
@@ -43,7 +44,7 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
 
     printf("%*s[%zu] %s = ", INDENTATION, "", index, key);
 
-    if (!archi_pointer_valid(value.p, NULL))
+    if (!archi_pointer_valid(value.p))
         printf("(INVALID) ");
 
     if (value.ptr != NULL)
@@ -53,11 +54,11 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
 
     printf(" <");
 
-    size_t length, stride, alignment;
-    archi_pointer_attr_t tag;
-
-    if (archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, &alignment, NULL))
+    if (ARCHI_POINTER_TO_PRIMITIVE_DATA(value.attr))
     {
+        size_t length, stride, alignment;
+        archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, &alignment);
+
         const char *mem_kind;
 
         if (ARCHI_POINTER_TO_TRANSIENT_DATA(value.attr))
@@ -70,8 +71,11 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
         printf("data, %s, length = %zu, stride = %zu, alignment = %#zx",
                 mem_kind, length, stride, alignment);
     }
-    else if (archi_pointer_attr_unpk__cdata(value.attr, &tag, NULL))
+    else if (ARCHI_POINTER_TO_COMPLEX_DATA(value.attr))
     {
+        archi_pointer_attr_t tag;
+        archi_pointer_attr_unpk__cdata(value.attr, &tag);
+
         const char *mem_kind;
 
         if (ARCHI_POINTER_TO_TRANSIENT_DATA(value.attr))
@@ -84,8 +88,11 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
         printf("data, %s, tag = %#jx",
                 mem_kind, (uintmax_t)tag);
     }
-    else if (archi_pointer_attr_unpk__func(value.attr, &tag, NULL))
+    else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
     {
+        archi_pointer_attr_t tag;
+        archi_pointer_attr_unpk__func(value.attr, &tag);
+
         printf("function, tag = %#jx",
                 (uintmax_t)tag);
     }
@@ -102,26 +109,17 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__hashmap_print)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__HASHMAP),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__HASHMAP));
 
     archi_hashmap_t hashmap = data.ptr;
 
     if (hashmap == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "hashmap is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "hashmap is NULL");
         return;
     }
 
-    archi_hashmap_traverse(hashmap, true, archi_dexgraph_op__hashmap_print_traverse, NULL,
-            ARCHI_ERROR_PARAM);
+    archi_hashmap_traverse(hashmap, true, archi_dexgraph_op__hashmap_print_traverse, NULL);
 }
 

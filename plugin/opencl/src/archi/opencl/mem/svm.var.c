@@ -25,8 +25,9 @@
 
 #include "archi/opencl/mem/svm.var.h"
 #include "archi/opencl/mem/svm.typ.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 #include "archi/opencl/i/tag.def.h"
+#include "archi_base/error.def.h"
 
 #include <stdlib.h> // for malloc(), free()
 
@@ -37,7 +38,7 @@ ARCHI_MEMORY_ALLOC_FUNC(archi_memory_alloc__opencl_svm)
     archi_memory_alloc_data__opencl_svm_t *svm_alloc_data = alloc_data;
     if (svm_alloc_data == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL SVM allocation data is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL SVM allocation data is NULL");
         return (archi_memory_alloc_info_t){0};
     }
 
@@ -45,7 +46,8 @@ ARCHI_MEMORY_ALLOC_FUNC(archi_memory_alloc__opencl_svm)
             svm_alloc_data->mem_flags, num_bytes, alignment);
     if (allocation == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate OpenCL SVM (%zu bytes, alignment = %#zx)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate OpenCL SVM (%zu bytes, alignment = %#zx)",
                 num_bytes, alignment);
         return (archi_memory_alloc_info_t){0};
     }
@@ -55,7 +57,6 @@ ARCHI_MEMORY_ALLOC_FUNC(archi_memory_alloc__opencl_svm)
     bool writable = (svm_alloc_data->mem_flags & CL_MEM_READ_WRITE) ||
         (svm_alloc_data->mem_flags & CL_MEM_WRITE_ONLY);
 
-    ARCHI_ERROR_RESET();
     return (archi_memory_alloc_info_t){
         .allocation = {.ptr = allocation, .tag = ARCHI_POINTER_DATA_TAG__OPENCL_SVM, .writable = writable},
         .metadata = svm_alloc_data->context,
@@ -77,7 +78,7 @@ ARCHI_MEMORY_MAP_FUNC(archi_memory_map__opencl_svm)
     archi_memory_map_data__opencl_svm_t *svm_map_data = map_data;
     if (svm_map_data == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL SVM mapping data is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL SVM mapping data is NULL");
         return (archi_memory_map_info_t){0};
     }
 
@@ -87,8 +88,7 @@ ARCHI_MEMORY_MAP_FUNC(archi_memory_map__opencl_svm)
 
     if (ret != CL_SUCCESS)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't map OpenCL SVM: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't map OpenCL SVM");
         return (archi_memory_map_info_t){0};
     }
 
@@ -97,7 +97,6 @@ ARCHI_MEMORY_MAP_FUNC(archi_memory_map__opencl_svm)
     bool writable = (svm_map_data->map_flags & CL_MAP_WRITE) ||
         (svm_map_data->map_flags & CL_MAP_WRITE_INVALIDATE_REGION);
 
-    ARCHI_ERROR_RESET();
     return (archi_memory_map_info_t){
         .mapping = {.ptr = (char*)alloc_info.allocation.ptr + offset, .writable = writable},
         .metadata = svm_map_data->command_queue,
@@ -119,9 +118,8 @@ ARCHI_MEMORY_UNMAP_FUNC(archi_memory_unmap__opencl_svm)
         clWaitForEvents(1, &event);
         clReleaseEvent(event);
     }
-    // else
-    //     ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't unmap OpenCL SVM: error %i (%s)",
-    //             ret, archi_opencl_string_error(ret));
+    else
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't unmap OpenCL SVM");
 
     clReleaseCommandQueue(command_queue);
 }

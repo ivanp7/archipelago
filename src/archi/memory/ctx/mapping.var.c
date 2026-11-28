@@ -31,9 +31,9 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__memory_mapping {
@@ -54,42 +54,26 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__memory_mapping)
         archi_plist_param_t parsed[] = {
             {.name = "memory",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY)}},
-                .assign = {archi_plist_assign__rcpointer, &memory, sizeof(memory), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(memory), NULL}},
             {.name = "map_data",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__pointer, &map_data, sizeof(map_data), NULL}},
+                .assign = {archi_plist_assign__pointer, ARCHI_SPAN(map_data), NULL}},
             {.name = "offset",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &offset, sizeof(offset), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
             {.name = "length",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &length, sizeof(length), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(length), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__memory_mapping *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    archi_memory_mapping_t mapping = archi_memory_map(memory.ptr,
-            map_data, offset, length, ARCHI_ERROR_PARAM);
-    if (mapping == NULL)
-    {
-        free(context_data);
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__memory_mapping){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__memory_mapping){
         .mapping = {
-            .ptr = mapping,
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY_MAPPING),
         },
@@ -97,15 +81,23 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__memory_mapping)
         .length = length,
     };
 
-    ARCHI_ERROR_RESET();
+    archi_memory_mapping_t mapping = archi_memory_map(
+            memory.ptr, map_data, offset, length);
+    if (mapping == NULL)
+    {
+        free(context_data);
+        return NULL;
+    }
+
+    context_data->mapping.ptr = mapping;
+
     return (archi_rcpointer_t*)context_data;
 }
 
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__memory_mapping)
 {
-    struct archi_context_data__memory_mapping *context_data =
-        (struct archi_context_data__memory_mapping*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__memory_mapping);
 
     archi_memory_unmap(context_data->mapping.ptr);
     free(context_data);
@@ -114,24 +106,13 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__memory_mapping)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory_mapping)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__memory_mapping);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__memory_mapping *context_data =
-        (struct archi_context_data__memory_mapping*)context;
-
-    if (ARCHI_STRING_COMPARE("memory", ==, slot.name))
+    if (!strcmp(slot.name, "memory"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_memory_t memory = archi_memory_mapping_memory(context_data->mapping.ptr);
 
@@ -144,23 +125,17 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory_mapping)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("ptr", ==, slot.name))
+    else if (!strcmp(slot.name, "ptr"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(archi_memory_mapping_pointer(context_data->mapping.ptr));
     }
-    else if (ARCHI_STRING_COMPARE("offset", ==, slot.name))
+    else if (!strcmp(slot.name, "offset"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t offset = context_data->offset;
 
@@ -172,13 +147,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory_mapping)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+    else if (!strcmp(slot.name, "length"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t length = context_data->length;
 
@@ -190,13 +162,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory_mapping)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("size", ==, slot.name))
+    else if (!strcmp(slot.name, "size"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_memory_t memory = archi_memory_mapping_memory(context_data->mapping.ptr);
         size_t size = context_data->length * archi_memory_stride(memory);
@@ -210,7 +179,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory_mapping)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

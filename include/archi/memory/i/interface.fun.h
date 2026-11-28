@@ -112,6 +112,8 @@ archi_memory_ext_alignment(
  *
  * If `ext_alignment` is 0, memory alignment requirement is equal to data element alignment requirement.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Memory handle.
  */
 archi_memory_t
@@ -122,9 +124,7 @@ archi_memory_allocate(
         size_t length, ///< [in] Number of data elements to allocate.
         size_t stride, ///< [in] Size of each data element.
         size_t alignment, ///< [in] Data element alignment requirement.
-        size_t ext_alignment, ///< [in] Extended alignment requirement or 0.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        size_t ext_alignment ///< [in] Extended alignment requirement or 0.
 );
 
 /**
@@ -182,6 +182,8 @@ archi_memory_mapping_offset(
  * Zero length has a special meaning: the mapped region starts from offset
  * and lasts until the memory end.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to the memory mapping object.
  */
 archi_memory_mapping_t
@@ -190,9 +192,7 @@ archi_memory_map(
         archi_pointer_t map_data, ///< [in] Interface-specific data for mapping.
 
         size_t offset, ///< [in] Offset to the mapped area in data elements.
-        size_t length, ///< [in] Number of mapped data elements.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        size_t length ///< [in] Number of mapped data elements.
 );
 
 /**

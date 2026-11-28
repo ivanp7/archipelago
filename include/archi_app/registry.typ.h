@@ -31,17 +31,17 @@
 #include "archi/context/i/slot.typ.h"
 #include "archi_base/kvlist.typ.h"
 #include "archi_base/ref_count.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
  * @brief Signature of a context registry operation function.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_APP_REGISTRY_OPERATION_FUNC(func_name) void func_name(        \
         archi_context_t registry, /* [in] Context registry. */              \
         archi_pointer_t data, /* [in] Operation data. */                    \
-        archi_refcount_t ref_count, /* [in] Reference counter for data. */  \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_refcount_t ref_count) /* [in] Reference counter for data. */
 
 /**
  * @brief Context registry operation function type.

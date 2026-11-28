@@ -31,9 +31,9 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 static
@@ -47,52 +47,45 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__memory)
         archi_plist_param_t parsed[] = {
             {.name = "interface",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY_INTERFACE)}},
-                .assign = {archi_plist_assign__rcpointer, &interface, sizeof(interface), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(interface), NULL}},
             {.name = "alloc_data",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__pointer, &alloc_data, sizeof(alloc_data), NULL}},
+                .assign = {archi_plist_assign__pointer, ARCHI_SPAN(alloc_data), NULL}},
             {.name = "length",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &length, sizeof(length), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(length), NULL}},
             {.name = "stride",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &stride, sizeof(stride), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(stride), NULL}},
             {.name = "alignment",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &alignment, sizeof(alignment), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(alignment), NULL}},
             {.name = "ext_alignment",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &ext_alignment, sizeof(ext_alignment), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(ext_alignment), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY),
+    };
 
-    archi_memory_t memory = archi_memory_allocate(interface, alloc_data,
-            length, stride, alignment, ext_alignment, ARCHI_ERROR_PARAM);
+    archi_memory_t memory = archi_memory_allocate(
+            interface, alloc_data, length, stride, alignment, ext_alignment);
     if (memory == NULL)
     {
         free(context_data);
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = memory,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__MEMORY),
-    };
+    context_data->ptr = memory;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -106,41 +99,26 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__memory)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("interface", ==, slot.name))
+    if (!strcmp(slot.name, "interface"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(archi_memory_interface(context->ptr));
     }
-    else if (ARCHI_STRING_COMPARE("allocation", ==, slot.name))
+    else if (!strcmp(slot.name, "allocation"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(archi_memory_allocation(context->ptr));
     }
-    else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+    else if (!strcmp(slot.name, "length"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t length = archi_memory_length(context->ptr);
 
@@ -152,13 +130,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("stride", ==, slot.name))
+    else if (!strcmp(slot.name, "stride"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t stride = archi_memory_stride(context->ptr);
 
@@ -170,13 +145,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("size", ==, slot.name))
+    else if (!strcmp(slot.name, "size"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t size = archi_memory_size(context->ptr);
 
@@ -188,13 +160,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("alignment", ==, slot.name))
+    else if (!strcmp(slot.name, "alignment"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t alignment = archi_memory_alignment(context->ptr);
 
@@ -206,13 +175,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("ext_alignment", ==, slot.name))
+    else if (!strcmp(slot.name, "ext_alignment"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t ext_alignment = archi_memory_ext_alignment(context->ptr);
 
@@ -225,7 +191,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__memory)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

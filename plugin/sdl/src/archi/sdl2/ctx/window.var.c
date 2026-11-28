@@ -24,7 +24,9 @@
  */
 
 #include "archi/sdl2/ctx/window.var.h"
+#include "archi/sdl2/i/error.def.h"
 #include "archi/sdl2/i/tag.def.h"
+#include "archi/context/i/interface.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
@@ -32,8 +34,9 @@
 
 #include "SDL_video.h"
 
-#include <stdint.h> // for uint32_t
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
+#include <stdint.h> // for uint32_t
 
 
 static
@@ -54,30 +57,30 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_window)
         archi_plist_param_t parsed[] = {
             {.name = "title",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__dptr_n, &title, sizeof(title), NULL}},
+                .assign = {archi_plist_assign__dptr_n, ARCHI_SPAN(title), NULL}},
             {.name = "width",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &width, sizeof(width), &width_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(width), &width_set}},
             {.name = "height",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &height, sizeof(height), &height_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(height), &height_set}},
             {.name = "coord_x",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &coord_x, sizeof(coord_x), &coord_x_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(coord_x), &coord_x_set}},
             {.name = "coord_y",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &coord_y, sizeof(coord_y), &coord_y_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(coord_y), &coord_y_set}},
             {.name = "center_x",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &center_x, sizeof(center_x), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(center_x), NULL}},
             {.name = "center_y",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &center_y, sizeof(center_y), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(center_y), NULL}},
 
 #define FLAG(var)                                                                                                   \
             {.name = #var,                                                                                          \
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},   \
-                .assign = {archi_plist_assign__bool, &var, sizeof(var), NULL}}
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(var), NULL}}
 
             FLAG(fullscreen),
             FLAG(hidden),
@@ -101,42 +104,44 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_window)
 
             {.name = "flags",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, uint32_t)}},
-                .assign = {archi_plist_assign__value, &flags, sizeof(flags), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(flags), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (!width_set)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window width is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "window width is not set");
         return NULL;
     }
     else if (width <= 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window width is non-positive");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "window width is non-positive");
         return NULL;
     }
     else if (!height_set)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window height is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "window height is not set");
         return NULL;
     }
     else if (height <= 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window height is non-positive");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "window height is non-positive");
         return NULL;
     }
     else if (coord_x_set && center_x)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window X coordinate is set and centered simultaneously");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "window X coordinate is set and centered simultaneously");
         return NULL;
     }
     else if (coord_y_set && center_y)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "window Y coordinate is set and centered simultaneously");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "window Y coordinate is set and centered simultaneously");
         return NULL;
     }
 
@@ -173,14 +178,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_window)
 #undef FLAG
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (archi_rcpointer_t){
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
         .ptr = SDL_CreateWindow(title, coord_x, coord_y, width, height, flags),
         .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
             archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SDL2_WINDOW),
@@ -190,11 +188,10 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_window)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an SDL window: %s", SDL_GetError());
+        ARCHI_ERROR_SET__SDL(-1, "couldn't create an SDL window");
         return NULL;
     }
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 

@@ -26,107 +26,45 @@
 #include "archi/timer/exe/timer.fun.h"
 #include "archi/timer/i/timer.fun.h"
 #include "archi/timer/i/tag.def.h"
-#include "archi_base/pointer.fun.h"
+#include "archi/exec/i/operation.def.h"
 
 #include <stdio.h>
 
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__timer_reset)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER));
 
-    archi_timer_t timer = data.ptr;
-
-    if (timer == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "timer is NULL");
-        return;
-    }
-
-    archi_timer_reset(timer);
-
-    ARCHI_ERROR_RESET();
+    archi_timer_reset(data.ptr);
 }
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__timer_start)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER));
 
-    archi_timer_t timer = data.ptr;
-
-    if (timer == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "timer is NULL");
-        return;
-    }
-
-    archi_timer_start(timer);
-
-    ARCHI_ERROR_RESET();
+    archi_timer_start(data.ptr);
 }
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__timer_stop)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER));
 
-    archi_timer_t timer = data.ptr;
-
-    if (timer == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "timer is NULL");
-        return;
-    }
-
-    archi_timer_stop(timer);
-
-    ARCHI_ERROR_RESET();
+    archi_timer_stop(data.ptr);
 }
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__timer_report)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__TIMER));
 
     archi_timer_t timer = data.ptr;
 
     if (timer == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "timer is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return;
     }
 
@@ -162,7 +100,5 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__timer_report)
     }
 
     fprintf(stderr, "--- END OF TIMER REPORT ---\n");
-
-    ARCHI_ERROR_RESET();
 }
 

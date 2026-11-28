@@ -27,19 +27,17 @@
 #ifndef _ARCHI_FILE_I_HEADER_TYP_H_
 #define _ARCHI_FILE_I_HEADER_TYP_H_
 
-#include <stddef.h> // for size_t
+#include "archi_base/util/span.typ.h"
 
 
 /**
  * @brief Header of a memory-mapped file with support of pointers.
  *
- * `header.addr` must be equal to `&header`.
- * The full size of mapped memory is `sizeof(header) + header.size`.
+ * The meaning of fields:
+ * - `addr`: Required mapping address of the memory (`header->addr` must be equal to `header`).
+ * - `size`: Memory size in bytes.
  */
-typedef struct archi_file_ptr_support_header {
-    void *addr;  ///< Address of the mapped memory starting location.
-    size_t size; ///< Payload size in bytes: size of the memory excluding the header.
-} archi_file_ptr_support_header_t;
+typedef archi_span_t archi_file_ptr_support_header_t;
 
 #endif // _ARCHI_FILE_I_HEADER_TYP_H_
 

@@ -28,7 +28,6 @@
 #define _ARCHI_OPENCL_I_EVENT_FUN_H_
 
 #include "archi/opencl/i/event.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -36,12 +35,13 @@
 /**
  * @brief Wait for a list of events.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True on success, false on failure.
  */
 bool
 archi_opencl_event_wait(
-        archi_opencl_event_array_t wait_list, ///< [in] Wait list.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_opencl_event_array_t wait_list ///< [in] Wait list.
 );
 
 /**

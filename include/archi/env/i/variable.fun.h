@@ -27,9 +27,6 @@
 #ifndef _ARCHI_ENV_I_VARIABLE_FUN_H_
 #define _ARCHI_ENV_I_VARIABLE_FUN_H_
 
-#include "archi_base/error.typ.h"
-
-
 /**
  * @brief Allocate and return a copy of value of an environment variable.
  *
@@ -42,12 +39,13 @@
  *   Internally uses a mutex to serialize calls to getenv()
  *   on platforms that support threading. Safe for concurrent use.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Environment variable value, or NULL if variable with such name isn't found.
  */
 char*
 archi_env_get(
-        const char *name, ///< [in] Environment variable name.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const char *name ///< [in] Environment variable name.
 );
 
 #endif // _ARCHI_ENV_I_VARIABLE_FUN_H_

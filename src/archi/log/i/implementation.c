@@ -395,3 +395,99 @@ archi_log(
     va_end(args);
 }
 
+/*****************************************************************************/
+
+void
+archi_log__error(
+        archi_error_t error)
+{
+    if (error.code == 0)
+        return;
+
+    // Generate lines of the log message separately
+#define PREFIX_LEN 13           // the part before ':', the character ':' and one space after it
+#define UINT_LEN 10             // maximum number of characters used by a value of `unsigned int` type
+#define SINT_LEN (1+UINT_LEN)   // maximum number of characters used by a value of `signed int` type
+#define FUNC_LEN 128            // maximum number of characters used by a function name
+#define PATH_LEN 256            // maximum number of characters used by a file path
+#define TERMINATOR_LEN 2        // the newline character and the zero terminator
+
+    struct {
+        char code[PREFIX_LEN + SINT_LEN + (3 + ARCHI_ERROR_CODENAME_SIZE) + TERMINATOR_LEN]; // + space + parens
+        char message[PREFIX_LEN + ARCHI_ERROR_MESSAGE_SIZE + TERMINATOR_LEN];
+        char location_func[PREFIX_LEN + (FUNC_LEN + 2) + TERMINATOR_LEN]; // + parens
+        char location_file[PREFIX_LEN + PATH_LEN + TERMINATOR_LEN];
+        char location_line[PREFIX_LEN + UINT_LEN + TERMINATOR_LEN];
+    } msg;
+
+#undef PREFIX_LEN
+#undef UINT_LEN
+#undef SINT_LEN
+#undef FUNC_LEN
+#undef PATH_LEN
+#undef TERMINATOR_LEN
+
+    if (error.code != 0)
+    {
+        if (error.codename[0] != '\0')
+            snprintf(msg.code, sizeof(msg.code), "  Code     : %+i (%s)\n",
+                    error.code, error.codename);
+        else
+            snprintf(msg.code, sizeof(msg.code), "  Code     : %+i\n",
+                    error.code);
+    }
+    else if (error.codename[0] != '\0')
+    {
+        snprintf(msg.code, sizeof(msg.code), "  Codename : %s\n",
+                error.codename);
+    }
+    else
+        msg.code[0] = '\0';
+
+    if (error.message[0] != '\0')
+    {
+        snprintf(msg.message, sizeof(msg.message), "  Message  : %s\n",
+                error.message);
+    }
+    else
+        msg.message[0] = '\0';
+
+    if ((error.location.func != NULL) && (error.location.func[0] != '\0'))
+    {
+        snprintf(msg.location_func, sizeof(msg.location_func), "  Function : %s()\n",
+                error.location.func);
+    }
+    else
+        msg.location_func[0] = '\0';
+
+    if ((error.location.file != NULL) && (error.location.file[0] != '\0'))
+    {
+        snprintf(msg.location_file, sizeof(msg.location_file), "  File     : %s\n",
+                error.location.file);
+    }
+    else
+        msg.location_file[0] = '\0';
+
+    if (error.location.line != 0)
+    {
+        snprintf(msg.location_line, sizeof(msg.location_line), "  Line     : %i\n",
+                error.location.line);
+    }
+    else
+        msg.location_line[0] = '\0';
+
+    // Log the message
+#define TOP_SEP    "--------------------------------"
+#define BOTTOM_SEP    " -----------------------" TOP_SEP
+
+    ARCHI_LOG_ERROR(NULL, TOP_SEP "\n%s%s%s%s%s" BOTTOM_SEP,
+            msg.code,
+            msg.message,
+            msg.location_func,
+            msg.location_file,
+            msg.location_line);
+
+#undef TOP_SEP
+#undef BOTTOM_SEP
+}
+

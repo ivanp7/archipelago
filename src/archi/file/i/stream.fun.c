@@ -24,6 +24,8 @@
  */
 
 #include "archi/file/i/stream.fun.h"
+#include "archi_base/error.def.h"
+#include "archi_base/util/errno.fun.h"
 
 #include <fcntl.h> // for O_*
 
@@ -31,17 +33,16 @@
 archi_file_stream_t
 archi_file_stream_open(
         archi_file_descriptor_t fd,
-        archi_file_open_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_open_params_t params)
 {
     if (fd < 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file descriptor (%i) is invalid", fd);
         return NULL;
     }
     else if (!params.readable && !params.writable)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file is opened for neither reading nor writing");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file is opened for neither reading nor writing");
         return NULL;
     }
 
@@ -54,7 +55,8 @@ archi_file_stream_open(
 
         if ((int)flag_RDWR + (int)flag_WRONLY + (int)flag_RDONLY != 1)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unsupported combination of fdopen() flags (RDWR + WRONLY + RDONLY != 1)");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "unsupported combination of fdopen() flags (RDWR + WRONLY + RDONLY != 1)");
             return NULL;
         }
 
@@ -76,48 +78,64 @@ archi_file_stream_open(
             mode = "a+b";
         else
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unsupported combination of fdopen() flags (CREAT/TRUNC/APPEND)");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "unsupported combination of fdopen() flags (CREAT/TRUNC/APPEND)");
             return NULL;
         }
     }
 
     // Create file stream
+    errno = 0;
     archi_file_stream_t file = fdopen(fd, mode);
     if (file == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create file stream from file descriptor (%i)", fd);
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE,
+                "couldn't create a file stream from file descriptor (%i) in mode '%s'",
+                fd, mode);
         return NULL;
     }
 
-    ARCHI_ERROR_RESET();
     return file;
 }
 
-void
+bool
 archi_file_stream_close(
-        archi_file_stream_t file,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_file_stream_t file)
 {
     if (file == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "file stream is NULL");
-        return;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file stream is NULL");
+        return false;
     }
 
-    int ret = fclose(file);
-    if (ret != 0)
+    errno = 0;
+    if (fclose(file) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't close file stream");
-        return;
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't close a file stream");
+        return false;
     }
 
-    ARCHI_ERROR_RESET();
+    return true;
 }
 
 archi_file_descriptor_t
 archi_file_stream_descriptor(
         archi_file_stream_t file)
 {
-    return fileno(file);
+    if (file == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file stream is NULL");
+        return -1;
+    }
+
+    errno = 0;
+    archi_file_descriptor_t fd = fileno(file);
+    if (fd < 0)
+    {
+        ARCHI_ERROR_SET__ERRNO(ARCHI__EFILE, "couldn't obtain file descriptor from a file stream");
+        return -1;
+    }
+
+    return fd;
 }
 

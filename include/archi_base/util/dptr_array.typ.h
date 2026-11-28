@@ -31,7 +31,7 @@
 
 
 /**
- * @struct archi_dptr_array
+ * @struct
  * @brief Array of pointers to data.
  */
 struct archi_dptr_array {
@@ -40,7 +40,7 @@ struct archi_dptr_array {
 };
 
 /**
- * @typedef archi_dptr_array_t
+ * @typedef
  * @brief Pointer to array of pointers to data.
  */
 typedef struct archi_dptr_array *archi_dptr_array_t;

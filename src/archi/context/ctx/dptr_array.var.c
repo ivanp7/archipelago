@@ -32,9 +32,9 @@
 #include "archi_base/util/dptr_array.fun.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__dptr_array {
@@ -53,30 +53,23 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dptr_array)
         archi_plist_param_t parsed[] = {
             {.name = "length",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &length, sizeof(length), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(length), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Check validness of parameters
     if (length >= (ARCHI_POINTER_ATTR_MAX__DATA_SIZE + 1) / sizeof(archi_rcpointer_t))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array length (%zu) is too big", length);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array length (%zu) is too big", length);
         return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__dptr_array *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__dptr_array){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__dptr_array){
         .array = {
             .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DPTR_ARRAY),
@@ -88,7 +81,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dptr_array)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array [%zu] of data pointers", length);
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array [%zu] of data pointers", length);
         return NULL;
     }
 
@@ -100,7 +93,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dptr_array)
             free(context_data->array.ptr);
             free(context_data);
 
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointer wrappers", length);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointer wrappers", length);
             return NULL;
         }
 
@@ -108,15 +101,13 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dptr_array)
             context_data->ref_element[i] = (archi_rcpointer_t){0};
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 }
 
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dptr_array)
 {
-    struct archi_context_data__dptr_array *context_data =
-        (struct archi_context_data__dptr_array*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dptr_array);
 
     archi_dptr_array_t array = context_data->array.ptr;
 
@@ -131,50 +122,30 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dptr_array)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dptr_array)
 {
-    (void) params;
-
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__dptr_array *context_data =
-        (struct archi_context_data__dptr_array*)context;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dptr_array);
 
     archi_dptr_array_t array = context_data->array.ptr;
 
-    if (ARCHI_STRING_COMPARE("", ==, slot.name))
+    if (!strcmp(slot.name, ""))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
         archi_context_slot_index_t index = slot.index[0];
         if ((index < 0) || ((size_t)index >= array->length))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %zu)", index, array->length);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", array->length);
 
         ARCHI_CONTEXT_YIELD(context_data->ref_element[index]);
     }
-    else if (ARCHI_STRING_COMPARE("ptr", ==, slot.name))
+    else if (!strcmp(slot.name, "ptr"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
         archi_context_slot_index_t index = slot.index[0];
         if ((index < 0) || ((size_t)index >= array->length))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %zu)", index, array->length);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", array->length);
 
         archi_rcpointer_t value = {
             .ptr = &array->ptr[index],
@@ -185,23 +156,17 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dptr_array)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("ptrs", ==, slot.name))
+    else if (!strcmp(slot.name, "ptrs"))
     {
         if (slot.num_indices > 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0 or 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0 or 1");
 
         archi_context_slot_index_t index = 0;
         if (slot.num_indices > 0)
         {
             index = slot.index[0];
             if ((index < 0) || ((size_t)index >= array->length))
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %zu)", index, array->length);
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", array->length);
         }
 
         archi_rcpointer_t value = {
@@ -213,13 +178,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dptr_array)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+    else if (!strcmp(slot.name, "length"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t length = array->length;
 
@@ -232,67 +194,52 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dptr_array)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__dptr_array)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
-
-    struct archi_context_data__dptr_array *context_data =
-        (struct archi_context_data__dptr_array*)context;
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dptr_array);
 
     archi_dptr_array_t array = context_data->array.ptr;
 
-    if (ARCHI_STRING_COMPARE("", ==, slot.name))
+    if (!strcmp(slot.name, ""))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "function pointers aren't supported");
+            ARCHI_ERROR_MESSAGE("function pointers aren't supported");
             return;
         }
 
         archi_context_slot_index_t index = slot.index[0];
         if ((index < 0) || ((size_t)index >= array->length))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %zu)", index, array->length);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", array->length);
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_element[index], ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_element[index]))
             return;
 
         array->ptr[index] = value.ptr;
         context_data->ref_element[index] = value;
     }
-    else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+    else if (!strcmp(slot.name, "length"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
+            ARCHI_ERROR_MESSAGE("assigned value is not a size_t");
             return;
         }
 
         size_t new_length = *(size_t*)value.ptr;
         if (new_length >= (ARCHI_POINTER_ATTR_MAX__DATA_SIZE + 1) / sizeof(archi_rcpointer_t))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array length (%zu) is too big", new_length);
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array length (%zu) is too big", new_length);
             return;
         }
 
@@ -300,7 +247,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__dptr_array)
         archi_dptr_array_t new_array = archi_dptr_array_alloc(new_length);
         if (new_array == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointers", new_length);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointers", new_length);
             return;
         }
 
@@ -312,7 +259,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__dptr_array)
             {
                 free(new_array);
 
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointer wrappers", new_length);
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array [%zu] of pointer wrappers", new_length);
                 return;
             }
         }
@@ -349,12 +296,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__dptr_array)
         context_data->ref_element = new_ref_element;
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

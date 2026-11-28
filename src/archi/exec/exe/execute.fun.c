@@ -24,24 +24,16 @@
  */
 
 #include "archi/exec/exe/execute.fun.h"
+#include "archi/exec/i/operation.def.h"
 #include "archi/exec/i/node.fun.h"
 #include "archi/exec/i/tag.def.h"
-#include "archi_base/pointer.fun.h"
 
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__execute)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_NODE),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_NODE));
 
-    archi_dexgraph_execute(data.cptr, ARCHI_ERROR_PARAM);
+    archi_dexgraph_execute(data.cptr);
 }
 

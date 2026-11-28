@@ -20,16 +20,31 @@
 
 /**
  * @file
- * @brief Functions for converting OpenCL status codes to strings.
+ * @brief Operations with OpenCL error and status codes.
  */
 
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 
 
 #define CASE_STR(x) case x: return #x;
 
 const char*
-archi_opencl_string_error(
+archi_opencl_build_status_name(
+        cl_build_status status)
+{
+    switch (status)
+    {
+        CASE_STR(CL_BUILD_NONE)
+        CASE_STR(CL_BUILD_ERROR)
+        CASE_STR(CL_BUILD_SUCCESS)
+        CASE_STR(CL_BUILD_IN_PROGRESS)
+
+        default: return "CL_BUILD_<unknown>";
+    }
+}
+
+const char*
+archi_opencl_error_name(
         cl_int err)
 {
     switch (err)
@@ -97,22 +112,7 @@ archi_opencl_string_error(
         CASE_STR(CL_INVALID_LINKER_OPTIONS)
         CASE_STR(CL_INVALID_DEVICE_PARTITION_COUNT)
 
-        default: return "<unknown>";
-    }
-}
-
-const char*
-archi_opencl_string_build_status(
-        cl_build_status status)
-{
-    switch (status)
-    {
-        CASE_STR(CL_BUILD_NONE)
-        CASE_STR(CL_BUILD_ERROR)
-        CASE_STR(CL_BUILD_SUCCESS)
-        CASE_STR(CL_BUILD_IN_PROGRESS)
-
-        default: return "<unknown>";
+        default: return "CL_<unknown>";
     }
 }
 

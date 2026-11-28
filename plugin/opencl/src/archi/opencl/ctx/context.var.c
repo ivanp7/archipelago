@@ -25,18 +25,18 @@
 
 #include "archi/opencl/ctx/context.var.h"
 #include "archi/opencl/i/device.fun.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 #include "archi/opencl/i/tag.def.h"
 #include "archi/context/i/interface.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <CL/cl.h>
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__opencl_context {
@@ -57,35 +57,28 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_context)
         archi_plist_param_t parsed[] = {
             {.name = "platform",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, cl_uint)}},
-                .assign = {archi_plist_assign__value, &platform_idx, sizeof(platform_idx), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(platform_idx), NULL}},
             {.name = "device",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, cl_uint)}},
-                .assign = {archi_plist_assign__rcpointer, &devices, sizeof(devices), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(devices), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
 
         device_idx = devices.cptr;
-        archi_pointer_attr_unpk__pdata(devices.attr, &num_devices, NULL, NULL, NULL);
+        archi_pointer_attr_unpk__pdata(devices.attr, &num_devices, NULL, NULL);
     }
 
     if (num_devices > (cl_uint)-1)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of devices doesn't fit into cl_uint");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of devices doesn't fit into cl_uint");
         return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__opencl_context *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__opencl_context){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__opencl_context){
         .context = {
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_CONTEXT),
@@ -97,12 +90,11 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_context)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate platform/device IDs storage object");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate platform/device IDs storage object");
         return NULL;
     }
 
-    archi_opencl_platdev_set(context_data->platdev,
-            platform_idx, device_idx, ARCHI_ERROR_PARAM);
+    archi_opencl_platdev_set(context_data->platdev, platform_idx, device_idx);
 
     if (context_data->platdev->platform_id == NULL)
     {
@@ -124,20 +116,18 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_context)
         free(context_data->platdev);
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an OpenCL context on platform #%u: error %i (%s)",
-                platform_idx, ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't create an OpenCL context on platform #%u",
+                platform_idx);
         return NULL;
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 }
 
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_context)
 {
-    struct archi_context_data__opencl_context *context_data =
-        (struct archi_context_data__opencl_context*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_context);
 
     clReleaseContext(context_data->context.ptr);
     free(context_data->platdev);
@@ -147,24 +137,13 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_context)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_context)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_context);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__opencl_context *context_data =
-        (struct archi_context_data__opencl_context*)context;
-
-    if (ARCHI_STRING_COMPARE("platform_id", ==, slot.name))
+    if (!strcmp(slot.name, "platform_id"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_rcpointer_t value = {
             .ptr = context_data->platdev->platform_id,
@@ -174,13 +153,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_context)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("device_id", ==, slot.name))
+    else if (!strcmp(slot.name, "device_id"))
     {
         if (slot.num_indices > 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0 or 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0 or 1");
 
         archi_rcpointer_t value;
 
@@ -196,11 +172,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_context)
         else
         {
             if ((slot.index[0] < 0) || ((size_t)slot.index[0] >= context_data->platdev->num_devices))
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "index (%lli) out of range [0; %u)",
-                        slot.index[0], context_data->platdev->num_devices);
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %u)", "0", context_data->platdev->num_devices);
 
             value = (archi_rcpointer_t){
                 .ptr = context_data->platdev->device_id[slot.index[0]],
@@ -212,7 +184,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_context)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

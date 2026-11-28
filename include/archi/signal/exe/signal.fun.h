@@ -29,6 +29,8 @@
 
 #include "archi/exec/i/transition.typ.h"
 
+#include <stddef.h> // for size_t
+
 
 struct archi_dexgraph_transition_data__signal_detect;
 

@@ -24,6 +24,8 @@
  */
 
 #include "archi/timer/i/timer.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -51,7 +53,10 @@ archi_timer_alloc(
 {
     archi_timer_t timer = malloc(sizeof(*timer));
     if (timer == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate timer");
         return NULL;
+    }
 
     if (name != NULL)
     {
@@ -59,6 +64,8 @@ archi_timer_alloc(
         if (name_copy == NULL)
         {
             free(timer);
+
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't copy timer name");
             return NULL;
         }
 
@@ -85,7 +92,10 @@ archi_timer_reset(
         archi_timer_t timer)
 {
     if (timer == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return;
+    }
 
     timer->runs_done = 0;
 
@@ -103,11 +113,20 @@ archi_timer_record(
         float run_time)
 {
     if (timer == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return false;
+    }
     else if (!isfinite(run_time))
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "run time is not finite");
         return false;
+    }
     else if (run_time < 0.0f)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "run time is negative");
         return false;
+    }
 
     timer->runs_done++;
 
@@ -123,12 +142,22 @@ bool
 archi_timer_start(
         archi_timer_t timer)
 {
-    if ((timer == NULL) || timer->started)
+    if (timer == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return false;
+    }
+    else if (timer->started)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer has been started already");
+        return false;
+    }
 
-    int ret = gettimeofday(&timer->start_time, NULL);
-    if (ret != 0)
+    if (gettimeofday(&timer->start_time, NULL) != 0)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't get the current time");
         return false;
+    }
 
     timer->started = true;
     return true;
@@ -138,16 +167,29 @@ float
 archi_timer_stop(
         archi_timer_t timer)
 {
-    if ((timer == NULL) || !timer->started)
+    if (timer == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return NAN;
+    }
+    else if (!timer->started)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer has not been started");
+        return NAN;
+    }
 
     struct timeval stop_time;
-    int ret = gettimeofday(&stop_time, NULL);
-    if (ret != 0)
+    if (gettimeofday(&stop_time, NULL) != 0)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't get the current time");
         return NAN;
+    }
 
     if (timer->start_time.tv_sec > stop_time.tv_sec)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "start time is later than stop time");
         return NAN;
+    }
 
     float seconds;
     {
@@ -196,7 +238,9 @@ float
 archi_timer_time_average(
         archi_timer_t timer)
 {
-    if ((timer == NULL) || (timer->runs_done == 0))
+    if (timer == NULL)
+        return NAN;
+    else if (timer->runs_done == 0)
         return NAN;
 
     return timer->total_seconds / timer->runs_done;

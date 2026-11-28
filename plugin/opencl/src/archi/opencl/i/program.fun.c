@@ -5,7 +5,8 @@
 
 #include "archi/opencl/i/program.fun.h"
 #include "archi/opencl/i/device.fun.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/util/string.fun.h"
 #include "archi/log/i/print.fun.h"
@@ -18,8 +19,7 @@
 archi_opencl_program_src_t
 archi_opencl_program_src_from_kvlist(
         const archi_kvlist_t *list,
-        bool copy_buffers,
-        ARCHI_ERROR_PARAM_DECL)
+        bool copy_buffers)
 {
     archi_opencl_program_src_t sources = {0};
 
@@ -28,21 +28,21 @@ archi_opencl_program_src_from_kvlist(
     {
         if (node->key == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source name is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source name is NULL");
             return (archi_opencl_program_src_t){0};
         }
-
-        archi_error_t error;
 
         if (!archi_pointer_attr_compatible(node->value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, char), &error))
+                    ARCHI_POINTER_ATTR__PDATA(1, char)))
         {
-            ARCHI_ERROR_SET(error.code, "source contents is not an array of bytes: %s", error.message);
+            ARCHI_ERROR_MESSAGE("source contents is not an array of bytes: %s",
+                    archi_error()->message);
             return (archi_opencl_program_src_t){0};
         }
-        else if (!archi_pointer_valid(node->value, &error))
+        else if (!archi_pointer_valid(node->value))
         {
-            ARCHI_ERROR_SET(error.code, "source contents pointer is invalid: %s", error.message);
+            ARCHI_ERROR_MESSAGE("source contents pointer is invalid: %s",
+                    archi_error()->message);
             return (archi_opencl_program_src_t){0};
         }
 
@@ -50,16 +50,14 @@ archi_opencl_program_src_from_kvlist(
     }
 
     if (sources.num_files == 0)
-    {
-        ARCHI_ERROR_RESET();
         return sources;
-    }
 
     // Allocate the storage
     sources.pathname = malloc(sizeof(*sources.pathname) * sources.num_files);
     if (sources.pathname == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of pathnames (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate array of pathnames (length = %zu)",
                 sources.num_files);
         goto failure;
     }
@@ -70,7 +68,8 @@ archi_opencl_program_src_from_kvlist(
     sources.content = malloc(sizeof(*sources.content) * sources.num_files);
     if (sources.content == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of source contents (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate array of source contents (length = %zu)",
                 sources.num_files);
         goto failure;
     }
@@ -81,7 +80,8 @@ archi_opencl_program_src_from_kvlist(
     sources.size = malloc(sizeof(*sources.size) * sources.num_files);
     if (sources.size == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of source sizes (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate array of source sizes (length = %zu)",
                 sources.num_files);
         goto failure;
     }
@@ -94,7 +94,7 @@ archi_opencl_program_src_from_kvlist(
     for (const archi_kvlist_t *node = list; node != NULL; node = node->next, index++)
     {
         size_t length;
-        archi_pointer_attr_unpk__pdata(node->value.attr, &length, NULL, NULL, NULL);
+        archi_pointer_attr_unpk__pdata(node->value.attr, &length, NULL, NULL);
 
         if (copy_buffers)
         {
@@ -102,7 +102,7 @@ archi_opencl_program_src_from_kvlist(
             sources.pathname[index] = archi_string_copy(node->key);
             if (sources.pathname[index] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate copy of pathname");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate copy of pathname");
                 goto failure;
             }
 
@@ -110,7 +110,7 @@ archi_opencl_program_src_from_kvlist(
             sources.content[index] = malloc(length);
             if (sources.content[index] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate copy of source contents");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate copy of source contents");
                 goto failure;
             }
 
@@ -125,7 +125,6 @@ archi_opencl_program_src_from_kvlist(
         sources.size[index] = length;
     }
 
-    ARCHI_ERROR_RESET();
     return sources;
 
 failure:
@@ -137,8 +136,7 @@ failure:
 archi_opencl_program_src_t
 archi_opencl_program_src_copy(
         archi_opencl_program_src_t sources,
-        bool copy_buffers,
-        ARCHI_ERROR_PARAM_DECL)
+        bool copy_buffers)
 {
     archi_opencl_program_src_t copy = {.num_files = sources.num_files};
 
@@ -146,32 +144,29 @@ archi_opencl_program_src_copy(
     {
         if (sources.pathname[i] == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source name is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source name is NULL");
             return (archi_opencl_program_src_t){0};
         }
         else if (sources.content[i] == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source content is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source content is NULL");
             return (archi_opencl_program_src_t){0};
         }
         else if (sources.size[i] == 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source size is zero");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source size is zero");
             return (archi_opencl_program_src_t){0};
         }
     }
 
     if (copy.num_files == 0)
-    {
-        ARCHI_ERROR_RESET();
         return copy;
-    }
 
     // Allocate the storage
     copy.pathname = malloc(sizeof(*copy.pathname) * copy.num_files);
     if (copy.pathname == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of pathnames (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of pathnames (length = %zu)",
                 copy.num_files);
         goto failure;
     }
@@ -182,7 +177,7 @@ archi_opencl_program_src_copy(
     copy.content = malloc(sizeof(*copy.content) * copy.num_files);
     if (copy.content == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of source contents (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of source contents (length = %zu)",
                 copy.num_files);
         goto failure;
     }
@@ -193,7 +188,7 @@ archi_opencl_program_src_copy(
     copy.size = malloc(sizeof(*copy.size) * copy.num_files);
     if (copy.size == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of source sizes (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of source sizes (length = %zu)",
                 copy.num_files);
         goto failure;
     }
@@ -210,7 +205,7 @@ archi_opencl_program_src_copy(
             copy.pathname[i] = archi_string_copy(sources.pathname[i]);
             if (copy.pathname[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate copy of pathname");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate copy of pathname");
                 goto failure;
             }
 
@@ -218,7 +213,7 @@ archi_opencl_program_src_copy(
             copy.content[i] = malloc(copy.size[i]);
             if (copy.content[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate copy of source contents");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate copy of source contents");
                 goto failure;
             }
 
@@ -231,7 +226,6 @@ archi_opencl_program_src_copy(
         }
     }
 
-    ARCHI_ERROR_RESET();
     return copy;
 
 failure:
@@ -285,7 +279,7 @@ archi_opencl_program_build_log(
                 continue;
             }
 
-            const char *status_str = archi_opencl_string_build_status(status);
+            const char *status_str = archi_opencl_build_status_name(status);
 
             if (status_str != NULL)
                 ARCHI_LOG_DEBUG(__func__, "[device #%u] build status: %s", i, status_str);
@@ -351,32 +345,31 @@ archi_opencl_program_build(
         const char *cflags,
         const char *lflags,
 
-        bool logging,
-        ARCHI_ERROR_PARAM_DECL)
+        bool logging)
 {
     if (context == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL context is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL context is NULL");
         return NULL;
     }
     else if (num_devices == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of devices to build program for is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of devices to build program for is zero");
         return NULL;
     }
     else if (device_id == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of device IDs is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of device IDs is NULL");
         return NULL;
     }
     else if ((num_libraries != 0) && (libraries == NULL))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of program libraries is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of program libraries is NULL");
         return NULL;
     }
     else if (sources.num_files + num_libraries == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "total number of source files and libraries is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "total number of source files and libraries is zero");
         return NULL;
     }
 
@@ -384,17 +377,17 @@ archi_opencl_program_build(
     {
         if (headers.pathname == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of header pathnames is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of header pathnames is NULL");
             return NULL;
         }
         else if (headers.content == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of header contents is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of header contents is NULL");
             return NULL;
         }
         else if (headers.size == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of header sizes is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of header sizes is NULL");
             return NULL;
         }
 
@@ -402,12 +395,12 @@ archi_opencl_program_build(
         {
             if (headers.pathname[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "header pathname is NULL");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "header pathname is NULL");
                 return NULL;
             }
             else if (headers.content[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "header content is NULL");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "header content is NULL");
                 return NULL;
             }
         }
@@ -417,17 +410,17 @@ archi_opencl_program_build(
     {
         if (sources.pathname == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of source pathnames is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of source pathnames is NULL");
             return NULL;
         }
         else if (sources.content == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of source contents is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of source contents is NULL");
             return NULL;
         }
         else if (sources.size == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of source sizes is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of source sizes is NULL");
             return NULL;
         }
 
@@ -435,12 +428,12 @@ archi_opencl_program_build(
         {
             if (sources.pathname[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source pathname is NULL");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source pathname is NULL");
                 return NULL;
             }
             else if (sources.content[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source content is NULL");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source content is NULL");
                 return NULL;
             }
         }
@@ -457,7 +450,7 @@ archi_opencl_program_build(
         program_headers = malloc(sizeof(*program_headers) * headers.num_files);
         if (program_headers == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of program headers (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of program headers (length = %zu)",
                     headers.num_files);
             goto finish;
         }
@@ -470,7 +463,7 @@ archi_opencl_program_build(
         program_sources = malloc(sizeof(*program_sources) * (sources.num_files + num_libraries));
         if (program_sources == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of program sources (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of program sources (length = %zu)",
                     sources.num_files + num_libraries);
             goto finish;
         }
@@ -491,12 +484,11 @@ archi_opencl_program_build(
 
         if (logging)
             ARCHI_LOG_DEBUG(__func__, "clCreateProgramWithSource('%s') -> %s",
-                    headers.pathname[i], archi_opencl_string_error(ret));
+                    headers.pathname[i], archi_opencl_error_name(ret));
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create program with source: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't create program with source");
             goto finish;
         }
     }
@@ -510,12 +502,11 @@ archi_opencl_program_build(
 
         if (logging)
             ARCHI_LOG_DEBUG(__func__, "clCreateProgramWithSource('%s') -> %s",
-                    sources.pathname[i], archi_opencl_string_error(ret));
+                    sources.pathname[i], archi_opencl_error_name(ret));
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create program with source: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't create program with source");
             goto finish;
         }
     }
@@ -529,15 +520,14 @@ archi_opencl_program_build(
         if (logging)
         {
             ARCHI_LOG_DEBUG(__func__, "clCompileProgram('%s') -> %s",
-                    sources.pathname[i], archi_opencl_string_error(ret));
+                    sources.pathname[i], archi_opencl_error_name(ret));
 
             archi_opencl_program_build_log(program_sources[i], num_devices, device_id);
         }
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't compile program: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't compile program");
             goto finish;
         }
     }
@@ -551,20 +541,17 @@ archi_opencl_program_build(
 
         if (logging)
         {
-            ARCHI_LOG_DEBUG(__func__, "clLinkProgram() -> %s", archi_opencl_string_error(ret));
+            ARCHI_LOG_DEBUG(__func__, "clLinkProgram() -> %s", archi_opencl_error_name(ret));
 
             archi_opencl_program_build_log(program, num_devices, device_id);
         }
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't link program: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't link program");
             goto finish;
         }
     }
-
-    ARCHI_ERROR_RESET();
 
 finish:
     if (program_sources != NULL)
@@ -593,12 +580,11 @@ finish:
 archi_opencl_program_bin_t
 archi_opencl_program_bin_extract(
         cl_program program,
-        archi_opencl_platdev_t **out_platdev,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_opencl_platdev_t **out_platdev)
 {
     if (program == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "program is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "program is NULL");
         return (archi_opencl_program_bin_t){0};
     }
 
@@ -613,13 +599,14 @@ archi_opencl_program_bin_extract(
                 sizeof(num_devices), &num_devices, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract number of devices the program was built for: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret,
+                    "couldn't extract number of devices the program was built for");
             goto failure;
         }
         else if (num_devices == 0) // probably never true, but check it anyway
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of devices the program was built for is zero");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "number of devices the program was built for is zero");
             goto failure;
         }
 
@@ -632,7 +619,8 @@ archi_opencl_program_bin_extract(
         platdev = archi_opencl_platdev_alloc(binaries.num_binaries);
         if (platdev == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate platform/device IDs storage object (num_devices = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate platform/device IDs storage object (num_devices = %zu)",
                     binaries.num_binaries);
             goto failure;
         }
@@ -642,8 +630,7 @@ archi_opencl_program_bin_extract(
                 sizeof(cl_device_id) * binaries.num_binaries, platdev->device_id, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract devices the program was built for: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract devices the program was built for");
             goto failure;
         }
 
@@ -653,8 +640,7 @@ archi_opencl_program_bin_extract(
                     sizeof(cl_platform_id), &platdev->platform_id, NULL);
             if (ret != CL_SUCCESS)
             {
-                ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract platform ID associated with a device: error %i (%s)",
-                        ret, archi_opencl_string_error(ret));
+                ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract platform ID associated with a device");
                 goto failure;
             }
         }
@@ -667,20 +653,22 @@ archi_opencl_program_bin_extract(
         cl_int ret = clGetProgramInfo(program, CL_PROGRAM_BINARY_SIZES, 0, NULL, &binary_sizes_size);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract size of the array of sizes of program binaries: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret,
+                    "couldn't extract size of the array of sizes of program binaries");
             goto failure;
         }
         else if (binary_sizes_size == 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "size of the array of sizes of program binaries is zero");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "size of the array of sizes of program binaries is zero");
             goto failure;
         }
 
         binaries.size = malloc(binary_sizes_size);
         if (binaries.size == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of sizes of program binaries (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate array of sizes of program binaries (length = %zu)",
                     binary_sizes_size / sizeof(size_t));
             goto failure;
         }
@@ -688,8 +676,7 @@ archi_opencl_program_bin_extract(
         ret = clGetProgramInfo(program, CL_PROGRAM_BINARY_SIZES, binary_sizes_size, binaries.size, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract sizes of program binaries: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract sizes of program binaries");
             goto failure;
         }
     }
@@ -701,7 +688,8 @@ archi_opencl_program_bin_extract(
         binaries.content = malloc(contents_size);
         if (binaries.content == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of pointers to program binaries (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate array of pointers to program binaries (length = %zu)",
                     binaries.num_binaries);
             goto failure;
         }
@@ -717,7 +705,8 @@ archi_opencl_program_bin_extract(
             binaries.content[i] = malloc(binaries.size[i]);
             if (binaries.content[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate buffer for program binary (size = %zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                        "couldn't allocate buffer for program binary (size = %zu)",
                         binaries.size[i]);
                 goto failure;
             }
@@ -726,8 +715,7 @@ archi_opencl_program_bin_extract(
         cl_int ret = clGetProgramInfo(program, CL_PROGRAM_BINARIES, contents_size, binaries.content, NULL);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't extract program binaries: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't extract program binaries");
             goto failure;
         }
     }
@@ -735,7 +723,6 @@ archi_opencl_program_bin_extract(
     if (out_platdev != NULL)
         *out_platdev = platdev;
 
-    ARCHI_ERROR_RESET();
     return binaries;
 
 failure:
@@ -748,8 +735,7 @@ failure:
 archi_opencl_program_bin_t
 archi_opencl_program_bin_copy(
         archi_opencl_program_bin_t binaries,
-        bool copy_buffers,
-        ARCHI_ERROR_PARAM_DECL)
+        bool copy_buffers)
 {
     archi_opencl_program_bin_t copy = {.num_binaries = binaries.num_binaries};
 
@@ -757,27 +743,25 @@ archi_opencl_program_bin_copy(
     {
         if (binaries.content[i] == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "binary content is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "binary content is NULL");
             return (archi_opencl_program_bin_t){0};
         }
         else if (binaries.size[i] == 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "binary size is zero");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "binary size is zero");
             return (archi_opencl_program_bin_t){0};
         }
     }
 
     if (copy.num_binaries == 0)
-    {
-        ARCHI_ERROR_RESET();
         return copy;
-    }
 
     // Allocate the storage
     copy.content = malloc(sizeof(*copy.content) * copy.num_binaries);
     if (copy.content == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of binary contents (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate array of binary contents (length = %zu)",
                 copy.num_binaries);
         goto failure;
     }
@@ -788,7 +772,8 @@ archi_opencl_program_bin_copy(
     copy.size = malloc(sizeof(*copy.size) * copy.num_binaries);
     if (copy.size == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of binary sizes (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate array of binary sizes (length = %zu)",
                 copy.num_binaries);
         goto failure;
     }
@@ -805,7 +790,8 @@ archi_opencl_program_bin_copy(
             copy.content[i] = malloc(copy.size[i]);
             if (copy.content[i] == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate copy of binary contents (%zu bytes)",
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                        "couldn't allocate copy of binary contents (%zu bytes)",
                         copy.size[i]);
                 goto failure;
             }
@@ -816,7 +802,6 @@ archi_opencl_program_bin_copy(
             copy.content[i] = binaries.content[i];
     }
 
-    ARCHI_ERROR_RESET();
     return copy;
 
 failure:
@@ -849,44 +834,45 @@ archi_opencl_program_create(
         archi_opencl_program_bin_t binaries,
         bool build,
 
-        bool logging,
-        ARCHI_ERROR_PARAM_DECL)
+        bool logging)
 {
     if (context == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL context is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL context is NULL");
         return NULL;
     }
     else if (platdev == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to platform/device IDs storage object is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "pointer to platform/device IDs storage object is NULL");
         return NULL;
     }
     else if (platdev->num_devices == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of devices is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of devices is zero");
         return NULL;
     }
     else if (binaries.num_binaries != platdev->num_devices)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "number of binaries is not equal to number of devices");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "number of binaries is not equal to number of devices");
         return NULL;
     }
     else if (binaries.content == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of pointers to binaries is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of pointers to binaries is NULL");
         return NULL;
     }
     else if (binaries.size == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of binaries sizes is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of binaries sizes is NULL");
         return NULL;
     }
 
     for (size_t i = 0; i < binaries.num_binaries; i++)
         if (binaries.content[i] == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to binary is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to binary is NULL");
             return NULL;
         }
 
@@ -902,7 +888,8 @@ archi_opencl_program_create(
             binary_status = malloc(sizeof(*binary_status) * platdev->num_devices);
             if (binary_status == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of program binary statuses (length = %u)",
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                        "couldn't allocate array of program binary statuses (length = %u)",
                         platdev->num_devices);
                 return NULL;
             }
@@ -914,18 +901,17 @@ archi_opencl_program_create(
 
         if (logging)
         {
-            ARCHI_LOG_DEBUG(__func__, "clCreateProgramWithBinary() -> %s", archi_opencl_string_error(ret));
+            ARCHI_LOG_DEBUG(__func__, "clCreateProgramWithBinary() -> %s", archi_opencl_error_name(ret));
 
             for (cl_uint i = 0; i < platdev->num_devices; i++)
-                ARCHI_LOG_DEBUG(__func__, "[device #%u] status: %s", i, archi_opencl_string_error(binary_status[i]));
+                ARCHI_LOG_DEBUG(__func__, "[device #%u] status: %s", i, archi_opencl_error_name(binary_status[i]));
 
             free(binary_status);
         }
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create program from binaries: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't create program from binaries");
             return NULL;
         }
     }
@@ -939,20 +925,18 @@ archi_opencl_program_create(
 
         if (logging)
         {
-            ARCHI_LOG_DEBUG(__func__, "clBuildProgram() -> %s", archi_opencl_string_error(ret));
+            ARCHI_LOG_DEBUG(__func__, "clBuildProgram() -> %s", archi_opencl_error_name(ret));
 
             archi_opencl_program_build_log(program, platdev->num_devices, platdev->device_id);
         }
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't build program: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't build program");
             return NULL;
         }
     }
 
-    ARCHI_ERROR_RESET();
     return program;
 }
 

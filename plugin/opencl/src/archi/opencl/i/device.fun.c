@@ -24,7 +24,8 @@
  */
 
 #include "archi/opencl/i/device.fun.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/size.def.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -57,18 +58,16 @@ archi_opencl_platdev_set(
         archi_opencl_platdev_t *platdev,
 
         cl_uint platform_index,
-        const cl_uint device_index[],
-
-        ARCHI_ERROR_PARAM_DECL)
+        const cl_uint device_index[])
 {
     if (platdev == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to platform/device IDs is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to platform/device IDs is NULL");
         return;
     }
     else if ((platdev->num_devices != 0) && (device_index == NULL))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of device indices is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of device indices is NULL");
         return;
     }
 
@@ -80,14 +79,14 @@ archi_opencl_platdev_set(
         cl_int ret = clGetPlatformIDs(0, (cl_platform_id*)NULL, &num_platforms);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get number of platform IDs: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get number of platform IDs");
             return;
         }
 
         if (platform_index >= num_platforms)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "platform index (%u) is out of valid range [0; %i)",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "platform index (%u) is out of valid range [0; %i)",
                     platform_index, num_platforms);
             return;
         }
@@ -95,7 +94,8 @@ archi_opencl_platdev_set(
         cl_platform_id *platform_list = malloc(sizeof(cl_platform_id) * num_platforms);
         if (platform_list == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of platform IDs (length = %u)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate array of platform IDs (length = %u)",
                     num_platforms);
             return;
         }
@@ -105,8 +105,7 @@ archi_opencl_platdev_set(
         {
             free(platform_list);
 
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get platform IDs: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get platform IDs");
             return;
         }
 
@@ -124,15 +123,15 @@ archi_opencl_platdev_set(
                 0, (cl_device_id*)NULL, &num_devices);
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get number of device IDs: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get number of device IDs");
             return;
         }
 
         for (cl_uint i = 0; i < num_devices; i++)
             if (device_index[i] >= num_devices)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "device index (%u) is out of valid range [0; %i)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "device index (%u) is out of valid range [0; %i)",
                         device_index[i], num_devices);
                 return;
             }
@@ -140,7 +139,8 @@ archi_opencl_platdev_set(
         cl_device_id *device_list = malloc(sizeof(cl_device_id) * num_devices);
         if (device_list == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of device IDs (length = %u)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                    "couldn't allocate array of device IDs (length = %u)",
                     num_devices);
             return;
         }
@@ -151,8 +151,7 @@ archi_opencl_platdev_set(
         {
             free(device_list);
 
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get device IDs: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get device IDs");
             return;
         }
 
@@ -164,7 +163,5 @@ archi_opencl_platdev_set(
 
         free(device_list);
     }
-
-    ARCHI_ERROR_RESET();
 }
 

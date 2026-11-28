@@ -28,6 +28,7 @@
 #define _ARCHI_LOG_I_PRINT_FUN_H_
 
 #include "archi/log/i/verbosity.def.h"
+#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 #include <stddef.h> // for size_t
@@ -227,6 +228,21 @@ archi_log(
  * Parameters of the macro are the same as of archi_log() except `verbosity`.
  */
 #define ARCHI_LOG_DEBUG(...)   archi_log(ARCHI_LOG_VERBOSITY__DEBUG, __VA_ARGS__)
+
+/*****************************************************************************/
+
+/**
+ * @brief Log an error at the error level.
+ *
+ * This function does nothing if an error code is zero.
+ *
+ * @param[in] error
+ *   An error description.
+ */
+void
+archi_log__error(
+        archi_error_t error
+);
 
 #endif // _ARCHI_LOG_I_PRINT_FUN_H_
 

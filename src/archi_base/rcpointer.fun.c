@@ -27,6 +27,8 @@
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/ref_count.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #include <stdlib.h> // for aligned_alloc(), free()
 #include <string.h> // for memcpy()
@@ -45,17 +47,15 @@ archi_rcpointer(
 
 archi_rcpointer_t
 archi_rcpointer_memcopy(
-        archi_rcpointer_t source,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t source)
 {
     // Check validness of source pointer
-    if (!archi_pointer_valid(source.p, ARCHI_ERROR_PARAM))
+    if (!archi_pointer_valid(source.p))
         return (archi_rcpointer_t){0};
 
     // Parse source pointer attributes
     size_t length, stride, alignment;
-    if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, &alignment,
-                ARCHI_ERROR_PARAM))
+    if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, &alignment))
         return (archi_rcpointer_t){0};
 
     // Copy the pointer
@@ -73,7 +73,7 @@ archi_rcpointer_memcopy(
         copy.ptr = aligned_alloc(alignment, size);
         if (copy.ptr == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory copy (%zu bytes, alignment = %#zx)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate memory copy (%zu bytes, alignment = %#zx)",
                     size, alignment);
             return (archi_rcpointer_t){0};
         }
@@ -84,7 +84,7 @@ archi_rcpointer_memcopy(
         {
             free(copy.ptr);
 
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate reference counter of memory copy");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate reference counter of memory copy");
             return (archi_rcpointer_t){0};
         }
 
@@ -92,29 +92,24 @@ archi_rcpointer_memcopy(
         memcpy(copy.ptr, source.ptr, size);
     }
 
-    ARCHI_ERROR_RESET();
     return copy;
 }
 
 bool
 archi_rcpointer_claim(
-        archi_rcpointer_t *entity,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t *entity)
 {
     if (entity == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to claimed entity is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to claimed entity is NULL");
         return false;
     }
 
     if (!ARCHI_POINTER_TO_TRANSIENT_DATA(entity->attr))
-    {
         archi_refcount_increment(entity->ref_count);
-        ARCHI_ERROR_RESET();
-    }
     else
     {
-        archi_rcpointer_t entity_copy = archi_rcpointer_memcopy(*entity, ARCHI_ERROR_PARAM);
+        archi_rcpointer_t entity_copy = archi_rcpointer_memcopy(*entity);
         if ((entity_copy.ptr == NULL) && (entity->ptr != NULL))
             return false;
 
@@ -134,10 +129,9 @@ archi_rcpointer_abandon(
 bool
 archi_rcpointer_replace(
         archi_rcpointer_t *claimed_entity,
-        archi_rcpointer_t abandoned_entity,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t abandoned_entity)
 {
-    if (!archi_rcpointer_claim(claimed_entity, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(claimed_entity))
         return false;
 
     archi_rcpointer_abandon(abandoned_entity);

@@ -31,9 +31,9 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 #include <stdalign.h>
 
 
@@ -46,42 +46,35 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__thread_lfqueue)
         archi_plist_param_t parsed[] = {
             {.name = "params",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_thread_lfqueue_alloc_params_t)}},
-                .assign = {archi_plist_assign__value, &lfqueue_alloc_params, sizeof(lfqueue_alloc_params), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(lfqueue_alloc_params), NULL}},
             {.name = "capacity",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &lfqueue_alloc_params.capacity, sizeof(lfqueue_alloc_params.capacity), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(lfqueue_alloc_params.capacity), NULL}},
             {.name = "elt_size",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &lfqueue_alloc_params.elt_size, sizeof(lfqueue_alloc_params.elt_size), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(lfqueue_alloc_params.elt_size), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__THREAD_LFQUEUE),
+    };
 
-    archi_thread_lfqueue_t lfqueue = archi_thread_lfqueue_alloc(lfqueue_alloc_params, ARCHI_ERROR_PARAM);
+    archi_thread_lfqueue_t lfqueue = archi_thread_lfqueue_alloc(lfqueue_alloc_params);
     if (lfqueue == NULL)
     {
         free(context_data);
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = lfqueue,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__THREAD_LFQUEUE),
-    };
+    context_data->ptr = lfqueue;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -95,21 +88,12 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__thread_lfqueue)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__thread_lfqueue)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("capacity", ==, slot.name))
+    if (!strcmp(slot.name, "capacity"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t capacity = archi_thread_lfqueue_capacity(context->ptr);
 
@@ -121,13 +105,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__thread_lfqueue)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("elt_size", ==, slot.name))
+    else if (!strcmp(slot.name, "elt_size"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         size_t element_size = archi_thread_lfqueue_elt_size(context->ptr);
 
@@ -140,7 +121,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__thread_lfqueue)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

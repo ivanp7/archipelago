@@ -27,6 +27,8 @@
 #include "archi/signal/i/signal.fun.h"
 #include "archi/signal/i/manager.fun.h"
 #include "../../archi/signal/i/manager.typ.h" // for struct archi_signal_manager_base
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #include <stdlib.h> // for malloc(), free()
 #include <threads.h> // for mtx_*
@@ -127,28 +129,27 @@ archi_app_manager_thread__signal(
     return NULL;
 }
 
-void
+bool
 archi_app_manager_initialize__signal(
         archi_signal_set_const_t signals,
-        archi_signal_handler_t signal_handler,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_signal_handler_t signal_handler)
 {
     if (archi_app_manager__signal.thread_running)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "signal management thread is already running");
-        return;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "signal management thread is already running");
+        return false;
     }
     else if (signals == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "signal set is NULL");
-        return;
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "signal set is NULL");
+        return false;
     }
 
     // Allocate signal flags
     archi_app_manager__signal.base.flags = archi_signal_flags_alloc();
     if (archi_app_manager__signal.base.flags == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate signal flags structure");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate signal flags structure");
         goto failure_alloc_flags;
     }
 
@@ -157,7 +158,7 @@ archi_app_manager_initialize__signal(
             sizeof(*archi_app_manager__signal.base.signal_handler_lock));
     if (archi_app_manager__signal.base.signal_handler_lock == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate signal handler mutex");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate signal handler mutex");
         goto failure_alloc_lock;
     }
 
@@ -166,7 +167,7 @@ archi_app_manager_initialize__signal(
         int ret = mtx_init(archi_app_manager__signal.base.signal_handler_lock, mtx_plain);
         if (ret != thrd_success)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize signal handler lock");
+            ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize signal handler lock");
             goto failure_init_lock;
         }
     }
@@ -223,7 +224,7 @@ archi_app_manager_initialize__signal(
     // Block the specified signals
     if (pthread_sigmask(SIG_BLOCK, &archi_app_manager__signal.set, (sigset_t*)NULL) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "can't block signals");
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "can't block signals");
         goto failure_sigmask;
     }
 
@@ -231,14 +232,13 @@ archi_app_manager_initialize__signal(
     if (pthread_create(&archi_app_manager__signal.thread, NULL,
                 archi_app_manager_thread__signal, NULL) != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't start signal management thread");
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't start signal management thread");
         goto failure_thread;
     }
 
     archi_app_manager__signal.thread_running = true;
 
-    ARCHI_ERROR_RESET();
-    return;
+    return true;
 
     // Undo the progress in case of failure
 failure_thread:
@@ -255,6 +255,8 @@ failure_alloc_lock:
 
 failure_alloc_flags:
     archi_app_manager__signal = (struct archi_signal_manager){0};
+
+    return false;
 }
 
 void

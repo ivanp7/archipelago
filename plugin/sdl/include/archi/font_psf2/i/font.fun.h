@@ -30,20 +30,21 @@
 #include "archi/font_psf2/i/handle.typ.h"
 #include "archi/font_psf2/i/font.typ.h"
 #include "archi_base/rcpointer.typ.h"
-#include "archi_base/error.typ.h"
 
+#include <stddef.h> // for size_t
 #include <stdbool.h>
 
 
 /**
  * @brief Load PC Screen Font version 2 from buffer.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Font.
  */
 archi_font_psf2_t
 archi_font_psf2_load(
-        archi_rcpointer_t font_data, ///< [in] Font data.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t font_data ///< [in] Font data.
 );
 
 /**

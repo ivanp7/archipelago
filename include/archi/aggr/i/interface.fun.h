@@ -122,6 +122,8 @@ archi_aggr_reference(
  * For aggregate types without a flexible array member,
  * `flexarr_length` must be zero.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Aggregate object handle.
  */
 archi_aggr_t
@@ -129,9 +131,7 @@ archi_aggr_allocate(
         archi_rcpointer_t interface, ///< [in] Aggregate type interface.
         archi_rcpointer_t metadata, ///< [in] Aggregate type metadata.
 
-        size_t fam_length, ///< [in] Flexible array length.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        size_t fam_length ///< [in] Flexible array length.
 );
 
 /**
@@ -150,6 +150,8 @@ archi_aggr_free(
  * When `immediate_ref` is true, pointer to the referenced object is returned,
  * instead of the pointer to the pointer member.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to object member, or NULL in case of error.
  */
 archi_rcpointer_t
@@ -159,15 +161,15 @@ archi_aggr_get(
         const archi_aggr_member_spec_t submember[], ///< [in] Submember specifier array.
         size_t submember_depth, ///< [in] Length of member specifier array.
 
-        bool immediate_ref, ///< [in] Immediate reference mode.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool immediate_ref ///< [in] Immediate reference mode.
 );
 
 /**
  * @brief Set aggregate object member.
  *
  * `submember_depth` must not be zero.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_aggr_set(
@@ -176,9 +178,7 @@ archi_aggr_set(
         const archi_aggr_member_spec_t submember[], ///< [in] Submember specifier array.
         size_t submember_depth, ///< [in] Length of member specifier array.
 
-        archi_rcpointer_t value, ///< [in] Value to set.
-
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t value ///< [in] Value to set.
 );
 
 #endif // _ARCHI_AGGR_I_INTERFACE_FUN_H_

@@ -24,6 +24,7 @@
  */
 
 #include "archi/sdl2/ctx/texture.var.h"
+#include "archi/sdl2/i/error.def.h"
 #include "archi/sdl2/i/tag.def.h"
 #include "archi/context/i/interface.def.h"
 #include "archi_base/rcpointer.fun.h"
@@ -31,12 +32,12 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include "SDL_render.h"
 
-#include <stdint.h> // for uint32_t
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
+#include <stdint.h> // for uint32_t
 
 
 struct archi_context_data__sdl2_texture {
@@ -59,70 +60,70 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_texture)
         archi_plist_param_t parsed[] = {
             {.name = "renderer",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SDL2_RENDERER)}},
-                .assign = {archi_plist_assign__rcpointer, &renderer, sizeof(renderer), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(renderer), NULL}},
             {.name = "width",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &width, sizeof(width), &width_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(width), &width_set}},
             {.name = "height",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, int)}},
-                .assign = {archi_plist_assign__value, &height, sizeof(height), &height_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(height), &height_set}},
             {.name = "pixel_format",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(2, char)}},
-                .assign = {archi_plist_assign__dptr, &pixel_format_name, sizeof(pixel_format_name), NULL}},
+                .assign = {archi_plist_assign__dptr, ARCHI_SPAN(pixel_format_name), NULL}},
             {.name = "static",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &access_static, sizeof(access_static), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(access_static), NULL}},
             {.name = "streaming",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &access_streaming, sizeof(access_streaming), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(access_streaming), NULL}},
             {.name = "target",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &access_target, sizeof(access_target), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(access_target), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (renderer.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "renderer is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "renderer is not set");
         return NULL;
     }
     else if (!width_set)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture width is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture width is not set");
         return NULL;
     }
     else if (width <= 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture width is non-positive");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture width is non-positive");
         return NULL;
     }
     else if (!height_set)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture height is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture height is not set");
         return NULL;
     }
     else if (height <= 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture height is non-positive");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture height is non-positive");
         return NULL;
     }
     else if (pixel_format_name == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture pixel format is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture pixel format is not set");
         return NULL;
     }
     else if ((int)access_static + (int)access_streaming + (int)access_target == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture access mode is not set");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture access mode is not set");
         return NULL;
     }
     else if ((int)access_static + (int)access_streaming + (int)access_target != 1)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "texture access modes are exclusive");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "texture access modes are exclusive");
         return NULL;
     }
 
@@ -136,8 +137,8 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_texture)
 
     uint32_t pixel_format;
     {
-#define PIXEL_FORMAT(id)                                            \
-        else if (ARCHI_STRING_COMPARE(pixel_format_name, ==, #id))  \
+#define PIXEL_FORMAT(id)                            \
+        else if (!strcmp(pixel_format_name, #id))   \
             pixel_format = SDL_PIXELFORMAT_##id;
 
         if (0);
@@ -202,7 +203,8 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_texture)
 
         else
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unrecognized pixel format '%s'", pixel_format_name);
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "unrecognized pixel format '%s'",
+                    pixel_format_name);
             return NULL;
         }
 
@@ -210,14 +212,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_texture)
     }
 
     // Construct the context
-    struct archi_context_data__sdl2_texture *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__sdl2_texture){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__sdl2_texture){
         .texture = {
             .ptr = SDL_CreateTexture(renderer.ptr, pixel_format, access, width, height),
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
@@ -229,17 +224,16 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_texture)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an SDL texture: %s", SDL_GetError());
+        ARCHI_ERROR_SET__SDL(-1, "couldn't create an SDL texture");
         return NULL;
     }
 
     // Initialize references
-    if (!archi_rcpointer_claim(&renderer, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&renderer))
         goto failure;
 
     context_data->renderer = renderer;
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -252,8 +246,7 @@ failure:
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__sdl2_texture)
 {
-    struct archi_context_data__sdl2_texture *context_data =
-        (struct archi_context_data__sdl2_texture*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__sdl2_texture);
 
     SDL_DestroyTexture(context_data->texture.ptr);
     archi_rcpointer_abandon(context_data->renderer);
@@ -263,29 +256,18 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__sdl2_texture)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__sdl2_texture)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__sdl2_texture);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__sdl2_texture *context_data =
-        (struct archi_context_data__sdl2_texture*)context;
-
-    if (ARCHI_STRING_COMPARE("renderer", ==, slot.name))
+    if (!strcmp(slot.name, "renderer"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(context_data->renderer);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

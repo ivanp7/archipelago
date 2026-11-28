@@ -32,18 +32,16 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/ref_count.fun.h"
 #include "archi_base/tag.def.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
-#include <stdbool.h>
+#include <string.h> // for strcmp()
 
 
 static
 archi_krcvlist_t*
 archi_context_parameters_copy(
         const archi_krcvlist_t *params,
-        archi_krcvlist_t *base,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_krcvlist_t *base)
 {
     if (params == NULL)
         return NULL;
@@ -53,7 +51,7 @@ archi_context_parameters_copy(
     head = archi_krcvlist_copy(params, &tail);
     if (head == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate parameter list copy");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate parameter list copy");
         return NULL;
     }
 
@@ -62,7 +60,7 @@ archi_context_parameters_copy(
     {
         archi_rcpointer_t value = ARCHI_KRCVLIST_RCPOINTER(node);
 
-        if (!archi_rcpointer_claim(&value, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_claim(&value))
         {
             // Failed to copy memory, undo the work
             for (const archi_krcvlist_t *node2 = head; node2 != node; node2 = (archi_krcvlist_t*)node2->n.next)
@@ -85,28 +83,18 @@ static
 ARCHI_CONTEXT_INIT_FUNC(archi_context_init__plist)
 {
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__KRCVLIST),
+    };
 
-    archi_krcvlist_t *copy = archi_context_parameters_copy(params, NULL,
-            ARCHI_ERROR_PARAM);
-    if ((copy == NULL) && (params != NULL))
+    context_data->ptr = archi_context_parameters_copy(params, NULL);
+    if ((context_data->ptr == NULL) && (params != NULL))
     {
         free(context_data);
         return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = copy,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__KRCVLIST),
-    };
-
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -123,15 +111,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__plist)
     if (!call)
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        const archi_krcvlist_t *node = (archi_krcvlist_t*)archi_kvlist_find(context->ptr, slot.name, NULL, NULL);
+        const archi_krcvlist_t *node = (archi_krcvlist_t*)archi_kvlist_find(
+                context->ptr, slot.name, NULL, NULL);
         if (node == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EKEY, "key '%s' isn't in the list", slot.name);
+            ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "key '%s' isn't in the list", slot.name);
             return;
         }
 
@@ -139,16 +125,12 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__plist)
     }
     else
     {
-        if (ARCHI_STRING_COMPARE("", ==, slot.name))
+        if (!strcmp(slot.name, ""))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-            archi_krcvlist_t *copy = archi_context_parameters_copy(params, context->ptr,
-                    ARCHI_ERROR_PARAM);
+            archi_krcvlist_t *copy = archi_context_parameters_copy(params, context->ptr);
             if ((copy == NULL) && (params != NULL))
                 return;
 
@@ -158,36 +140,25 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__plist)
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__KRCVLIST);
         }
         else
-        {
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown call '%s' encountered", slot.name);
-            return;
-        }
-
-        ARCHI_ERROR_RESET();
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__plist)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
     if (slot.num_indices != 0)
-    {
-        ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
     // Increment reference counter of the new value or copy its memory
-    if (!archi_rcpointer_claim(&value, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&value))
         return;
 
     // Find node with the specified key
-    archi_krcvlist_t *node = (archi_krcvlist_t*)archi_kvlist_find(context->ptr, slot.name, NULL, NULL);
+    archi_krcvlist_t *node = (archi_krcvlist_t*)archi_kvlist_find(
+            context->ptr, slot.name, NULL, NULL);
 
     if (node == NULL)
     {
@@ -197,7 +168,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__plist)
         {
             archi_rcpointer_abandon(value);
 
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate key-value list node");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate key-value list node");
             return;
         }
 
@@ -214,8 +185,6 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__plist)
         archi_refcount_decrement(node->ref_count);
         ARCHI_KRCVLIST_SET_RCPOINTER(node, value);
     }
-
-    ARCHI_ERROR_RESET();
 }
 
 const archi_context_interface_t

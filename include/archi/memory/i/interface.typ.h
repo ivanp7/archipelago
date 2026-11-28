@@ -28,14 +28,13 @@
 #define _ARCHI_MEMORY_I_INTERFACE_TYP_H_
 
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stddef.h> // for size_t
 #include <stdbool.h>
 
 
 /**
- * @struct archi_memory_alloc_info_t
+ * @struct
  * @brief Memory allocation description.
  *
  * Groups together pointers to the allocated memory and its metadata.
@@ -55,7 +54,7 @@ typedef struct archi_memory_alloc_info {
 } archi_memory_alloc_info_t;
 
 /**
- * @struct archi_memory_map_info_t
+ * @struct
  * @brief Memory mapping description.
  *
  * Groups together pointers to the mapped memory and its metadata.
@@ -81,13 +80,14 @@ typedef struct archi_memory_map_info {
  * (1) return non-NULL allocation pointer and zero error code on success;
  * (2) return NULL allocation pointer and non-zero error code on failure.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Memory allocation description.
  */
 #define ARCHI_MEMORY_ALLOC_FUNC(func_name)  archi_memory_alloc_info_t func_name(    \
         size_t num_bytes, /* [in] Number of bytes to allocate. */                   \
         size_t alignment, /* [in] Memory alignment requirement. */                  \
-        void *alloc_data, /* [in] Interface-specific data for allocation. */        \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        void *alloc_data) /* [in] Interface-specific data for allocation. */
 
 /**
  * @brief Memory allocator function type.
@@ -116,14 +116,15 @@ typedef ARCHI_MEMORY_FREE_FUNC((*archi_memory_free_func_t));
  * (1) return non-NULL mapping pointer and zero error code on success;
  * (2) return NULL mapping pointer and non-zero error code on failure.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Memory mapping description.
  */
 #define ARCHI_MEMORY_MAP_FUNC(func_name)    archi_memory_map_info_t func_name(  \
         archi_memory_alloc_info_t alloc_info, /* [in] Allocation. */            \
         size_t offset, /* [in] Offset of mapped region. */                      \
         size_t num_bytes, /* [in] Size of mapped region. */                     \
-        void *map_data, /* [in] Interface-specific data for mapping. */         \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        void *map_data) /* [in] Interface-specific data for mapping. */
 
 /**
  * @brief Memory mapping function type.
@@ -147,7 +148,7 @@ typedef ARCHI_MEMORY_UNMAP_FUNC((*archi_memory_unmap_func_t));
 /*****************************************************************************/
 
 /**
- * @struct archi_memory_interface_t
+ * @struct
  * @brief Memory interface functions.
  */
 typedef struct archi_memory_interface {

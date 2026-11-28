@@ -51,6 +51,16 @@ archi_string_hash(
 );
 
 /**
+ * @brief Compute minimum size of a buffer nedded to store a string.
+ *
+ * @return String buffer size, or 0 if string is NULL.
+ */
+size_t
+archi_string_size(
+        const char *string ///< [in] String.
+);
+
+/**
  * @brief Allocate a string copy.
  *
  * @return String copy.

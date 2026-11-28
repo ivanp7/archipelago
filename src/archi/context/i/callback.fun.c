@@ -25,30 +25,27 @@
 
 #include "archi/context/i/callback.fun.h"
 #include "archi_base/pointer.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 
-ARCHI_CONTEXT_CALLBACK_FUNC(archi_context_callback__getter)
+ARCHI_CONTEXT_CALLBACK_FUNC(archi_context_callback__get)
 {
+    if (!archi_pointer_attr_compatible(data.attr,
+                ARCHI_POINTER_ATTR__PDATA(1, archi_rcpointer_t*)))
     {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, archi_rcpointer_t*), &error))
-        {
-            ARCHI_ERROR_SET(error.code, "callback data attributes are incorrect: %s", error.message);
-            return;
-        }
+        ARCHI_ERROR_MESSAGE("callback data attributes are incorrect: %s", archi_error()->message);
+        return;
     }
 
     archi_rcpointer_t *output = data.ptr;
 
     if (output == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "callback data is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "callback data is NULL");
         return;
     }
 
     *output = value;
-
-    ARCHI_ERROR_RESET();
 }
 

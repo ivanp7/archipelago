@@ -27,7 +27,7 @@
 #include "archi/signal/exe/signal.typ.h"
 #include "archi/signal/exe/tag.def.h"
 #include "archi/signal/i/signal.fun.h"
-#include "archi_base/pointer.fun.h"
+#include "archi/exec/i/transition.def.h"
 #include "archi_base/util/size.def.h"
 
 #include <stdlib.h> // for malloc()
@@ -55,27 +55,19 @@ archi_dexgraph_transition_data__signal_detect_alloc(
 
 ARCHI_DEXGRAPH_TRANSITION_FUNC(archi_dexgraph_transition__signal_detect)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_TRANSITION_DATA__SIGNAL_DETECT),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "transition data has incorrect type: %s", error.message);
-            return NULL;
-        }
-    }
+    ARCHI_DEXGRAPH_TRANSITION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_TRANSITION_DATA__SIGNAL_DETECT));
 
     const archi_dexgraph_transition_data__signal_detect_t *detect = data.cptr;
 
     if (detect == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data of signal detection transition function is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data of signal detection transition function is NULL");
         return NULL;
     }
     else if (detect->flags == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "signal flags is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "signal flags is NULL");
         return NULL;
     }
 
@@ -87,29 +79,22 @@ ARCHI_DEXGRAPH_TRANSITION_FUNC(archi_dexgraph_transition__signal_detect)
 
         if ((signal_no < 0) || (signal_no >= ARCHI_SIGNAL_NUMBER + ARCHI_SIGNAL_NUMBER_REALTIME))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "invalid signal index %i encountered", signal_no);
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "invalid signal index %i encountered", signal_no);
             return NULL;
         }
 
         if (signal_no < ARCHI_SIGNAL_NUMBER)
         {
             if (ARCHI_SIGNAL_FLAG_IS_SET(flags->signal[signal_no]))
-            {
-                ARCHI_ERROR_RESET();
                 return detect->signal[i].target;
-            }
         }
         else
         {
             if (ARCHI_SIGNAL_FLAG_IS_SET(flags->rt_signal[signal_no - ARCHI__SIGRTMIN]))
-            {
-                ARCHI_ERROR_RESET();
                 return detect->signal[i].target;
-            }
         }
     }
 
-    ARCHI_ERROR_RESET();
     return detect->default_target;
 }
 

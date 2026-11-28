@@ -25,34 +25,27 @@
 
 #include "archi/exec/exe/loop.fun.h"
 #include "archi/exec/exe/loop.typ.h"
-#include "archi_base/pointer.fun.h"
+#include "archi/exec/exe/condition.def.h"
 
 
 ARCHI_DEXGRAPH_CONDITION_FUNC(archi_dexgraph_condition__loop_times)
 {
+    if (!archi_pointer_attr_compatible(data.attr,
+                ARCHI_POINTER_ATTR__PDATA(1, archi_dexgraph_condition_data__loop_times_t))
+            && !archi_pointer_attr_compatible(data.attr,
+                ARCHI_POINTER_ATTR__PDATA(2, size_t)))
     {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, archi_dexgraph_condition_data__loop_times_t),
-                    &error) &&
-                !archi_pointer_attr_compatible(data.attr,
-                    ARCHI_POINTER_ATTR__PDATA(2, size_t),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "condition data has incorrect type: %s", error.message);
-            return false;
-        }
+        ARCHI_ERROR_MESSAGE("condition data has incorrect type: %s", archi_error()->message);
+        return false;
     }
 
     archi_dexgraph_condition_data__loop_times_t *loop = data.ptr;
 
     if (loop == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "loop state is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "loop state is NULL");
         return false;
     }
-
-    ARCHI_ERROR_RESET();
 
     return (loop->iteration < loop->num_iterations)
         ? (loop->iteration++, false)   // do another iteration

@@ -30,7 +30,6 @@
 #include "archi/opencl/i/program.typ.h"
 #include "archi/opencl/i/device.typ.h"
 #include "archi_base/kvlist.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -41,25 +40,27 @@
  * List keys are must be pathnames of the corresponding files,
  * and should not repeat.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return OpenCL program sources.
  */
 archi_opencl_program_src_t
 archi_opencl_program_src_from_kvlist(
         const archi_kvlist_t *list, ///< [in] List of sources.
-        bool copy_buffers, ///< [in] Whether to allocate copies of pathnames and contents.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool copy_buffers ///< [in] Whether to allocate copies of pathnames and contents.
 );
 
 /**
  * @brief Copy a collection of program sources.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Copy of OpenCL program sources.
  */
 archi_opencl_program_src_t
 archi_opencl_program_src_copy(
         archi_opencl_program_src_t sources, ///< [in] Original sources.
-        bool copy_buffers, ///< [in] Whether to allocate copies of pathnames and contents.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool copy_buffers ///< [in] Whether to allocate copies of pathnames and contents.
 );
 
 /**
@@ -73,6 +74,8 @@ archi_opencl_program_src_free(
 
 /**
  * @brief Build an OpenCL program from sources.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return OpenCL program handle, or NULL in case of error.
  */
@@ -91,8 +94,7 @@ archi_opencl_program_build(
         const char *cflags, ///< [in] Compiler flags.
         const char *lflags, ///< [in] Linker flags.
 
-        bool logging, ///< [in] Enable progress logging.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool logging ///< [in] Enable progress logging.
 );
 
 /*****************************************************************************/
@@ -103,25 +105,27 @@ archi_opencl_program_build(
  * Contents buffers and platform/device IDs storage
  * are allocated in this function and must be deallocated later.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Binaries of an OpenCL program.
  */
 archi_opencl_program_bin_t
 archi_opencl_program_bin_extract(
         cl_program program, ///< [in] OpenCL program.
-        archi_opencl_platdev_t **out_platdev, ///< [out] Platform/device IDs associated with program.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_opencl_platdev_t **out_platdev ///< [out] Platform/device IDs associated with program.
 );
 
 /**
  * @brief Copy a collection of program binaries.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Copy of OpenCL program binaries.
  */
 archi_opencl_program_bin_t
 archi_opencl_program_bin_copy(
         archi_opencl_program_bin_t binaries, ///< [in] Original binaries.
-        bool copy_buffers, ///< [in] Whether to allocate copies of contents.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool copy_buffers ///< [in] Whether to allocate copies of contents.
 );
 
 /**
@@ -136,6 +140,8 @@ archi_opencl_program_bin_free(
 /**
  * @brief Create an OpenCL program from binaries.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return OpenCL program handle, or NULL in case of error.
  */
 cl_program
@@ -146,8 +152,7 @@ archi_opencl_program_create(
         archi_opencl_program_bin_t binaries, ///< [in] Binaries of an OpenCL program.
         bool build, ///< [in] Whether the building step should be performed.
 
-        bool logging, ///< [in] Enable progress logging.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool logging ///< [in] Enable progress logging.
 );
 
 #endif // _ARCHI_OPENCL_I_PROGRAM_FUN_H_

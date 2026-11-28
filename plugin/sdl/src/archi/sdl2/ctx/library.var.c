@@ -24,6 +24,8 @@
  */
 
 #include "archi/sdl2/ctx/library.var.h"
+#include "archi/sdl2/i/error.def.h"
+#include "archi/context/i/interface.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
@@ -42,7 +44,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_library)
 {
     if (archi_sdl2_initialized)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "SDL2 library is initialized already");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "SDL2 library is initialized already");
         return NULL;
     }
 
@@ -53,7 +55,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_library)
         archi_plist_param_t parsed[] = {
             {.name = "everything",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &everything, sizeof(everything), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(everything), NULL}},
             // subsystems
             {.name = "timer", .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}}},
             {.name = "audio", .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}}},
@@ -66,7 +68,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_library)
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
 
         size_t index = 0;
@@ -110,9 +112,9 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_library)
 
     // Construct the context
     int ret = SDL_Init(flags);
-    if (ret < 0)
+    if (ret != 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize SDL2 library (error code %i)", ret);
+        ARCHI_ERROR_SET__SDL(ret, "couldn't initialize SDL2 library");
         return NULL;
     }
 
@@ -121,7 +123,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__sdl2_library)
     static archi_rcpointer_t context_data; // dummy
     context_data = (archi_rcpointer_t){0};
 
-    ARCHI_ERROR_RESET();
     return &context_data; // must return something non-NULL
 }
 

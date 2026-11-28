@@ -28,6 +28,10 @@
 #include "archi_base/rcpointer.fun.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
+
+#include <string.h> // for strcmp(), memcpy()
 
 
 bool
@@ -35,18 +39,16 @@ archi_plist_parse(
         const archi_kvlist_t *params,
         bool ref_counted,
         archi_plist_param_t parsed[],
-        bool ignore_unknown,
-        ARCHI_ERROR_PARAM_DECL)
+        bool ignore_unknown)
 {
     if (parsed == NULL)
     {
         if (!ignore_unknown)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of parameter descriptions is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of parameter descriptions is NULL");
             return false;
         }
 
-        ARCHI_ERROR_RESET();
         return true;
     }
 
@@ -74,26 +76,20 @@ archi_plist_parse(
                 goto next_parameter;
 
             // Check the parameter value
+            if (!archi_pointer_valid(params->value))
             {
-                ARCHI_ERROR_VAR(error);
+                ARCHI_ERROR_MESSAGE("parameter '%s' has invalid pointer: %s",
+                        params->key, archi_error()->message);
+                return false;
+            }
 
-                if (!archi_pointer_valid(params->value, &error))
+            if (parsed[i].check.fn != NULL)
+            {
+                if (!parsed[i].check.fn(params->value, parsed[i].check.data))
                 {
-                    ARCHI_ERROR_SET(error.code, "parameter '%s' has invalid pointer: %s",
-                            params->key, error.message);
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "parameter '%s' has incorrect value: %s",
+                            params->key, archi_error()->message);
                     return false;
-                }
-
-                if (parsed[i].check.fn != NULL)
-                {
-                    ARCHI_ERROR_VAR_UNSET(&error);
-
-                    if (!parsed[i].check.fn(params->value, parsed[i].check.data, &error))
-                    {
-                        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "parameter '%s' has incorrect value: %s",
-                                params->key, error.message);
-                        return false;
-                    }
                 }
             }
 
@@ -109,7 +105,8 @@ archi_plist_parse(
         // Unknown parameter is encountered
         if (!ignore_unknown)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unknown parameter '%s' encountered", params->key);
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "unknown parameter '%s' encountered",
+                    params->key);
             return false;
         }
 
@@ -125,27 +122,26 @@ next_parameter:
 
         if (parsed[i].assign.fn != NULL)
         {
-            if (parsed[i].assign.to == NULL)
+            if (parsed[i].assign.to.addr == NULL)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "parameter '%s' has no specified assignment destination",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "parameter '%s' has no specified assignment destination",
                         params->key);
                 return false;
             }
-            else if (parsed[i].assign.sz == 0)
+            else if (parsed[i].assign.to.size == 0)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assignment destination of parameter '%s' has zero size",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assignment destination of parameter '%s' has zero size",
                         params->key);
                 return false;
             }
 
-            parsed[i].assign.fn(parsed[i].assign.to, parsed[i].assign.sz, parsed[i].value);
+            parsed[i].assign.fn(parsed[i].assign.to, parsed[i].value);
         }
 
         if (parsed[i].assign.flag != NULL)
             *parsed[i].assign.flag = true;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
@@ -153,38 +149,38 @@ next_parameter:
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__bool)
 {
-    for (size_t i = 0; i < size; i++)
-        ((bool*)dest)[i] = ((char*)value.ptr)[i];
+    for (size_t i = 0; i < dest.size; i++)
+        ((bool*)dest.addr)[i] = ((char*)value.ptr)[i];
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__value)
 {
-    memcpy(dest, value.ptr, size);
+    memcpy(dest.addr, value.ptr, dest.size);
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__dptr)
 {
-    memcpy(dest, &value.ptr, size);
+    memcpy(dest.addr, &value.ptr, dest.size);
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__dptr_n)
 {
     ARCHI_POINTER_NULLIFY_EMPTY(value);
-    archi_plist_assign__dptr(dest, size, value);
+    archi_plist_assign__dptr(dest, value);
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__fptr)
 {
-    memcpy(dest, &value.fptr, size);
+    memcpy(dest.addr, &value.fptr, dest.size);
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__pointer)
 {
-    memcpy(dest, &value.p, size);
+    memcpy(dest.addr, &value.p, dest.size);
 }
 
 ARCHI_PLIST_ASSIGN_FUNC(archi_plist_assign__rcpointer)
 {
-    memcpy(dest, &value, size);
+    memcpy(dest.addr, &value, dest.size);
 }
 

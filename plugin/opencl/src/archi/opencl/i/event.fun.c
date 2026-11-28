@@ -24,28 +24,25 @@
  */
 
 #include "archi/opencl/i/event.fun.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
+#include "archi_base/error.def.h"
 
 
 bool
 archi_opencl_event_wait(
-        archi_opencl_event_array_t wait_list,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_opencl_event_array_t wait_list)
 {
     if (wait_list.num_events == 0)
-    {
-        ARCHI_ERROR_RESET();
         return true;
-    }
 
     if (wait_list.event == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "event wait list is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "event wait list is NULL");
         return false;
     }
     else if (wait_list.num_events > (cl_uint)-1)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "event wait list length is doesn't fit into cl_uint");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "event wait list length is doesn't fit into cl_uint");
         return false;
     }
 
@@ -54,12 +51,10 @@ archi_opencl_event_wait(
 
     if (ret != CL_SUCCESS)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't wait for OpenCL events: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't wait for OpenCL events");
         return false;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 

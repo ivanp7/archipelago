@@ -62,7 +62,10 @@
 #include "archi_base/ref_count_manager.fun.h"
 
 // Error handling
+#include "archi_app/manager/error.fun.h"
+#include "archi_base/error_manager.fun.h"
 #include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 // Logging
 #include "archi_app/manager/log.fun.h"
@@ -75,7 +78,6 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/kvlist.fun.h"
 #include "archi_base/tag.def.h"
-#include "archi_base/util/string.fun.h"
 
 // System utilities
 #include <stdlib.h>
@@ -108,8 +110,6 @@ static
 struct {
     struct archi_app_args args; ///< Command line arguments.
 
-    archi_error_t error; ///< The current execution error.
-
     struct {
         archi_context_t registry;    ///< The context registry.
         archi_context_t *input_file; ///< Array of the input file contexts.
@@ -128,23 +128,27 @@ struct {
 // Auxiliary macros
 ///////////////////////////////////////////////////////////////////////////////
 
-#define INIT_ERROR()    do {                                                                        \
-    ARCHI_ERROR_VAR_SET(&archi_process.error, ARCHI__EUNSPECIFIED, "error code hasn't been set");   \
-} while (0)
-
 #define INTERFACE_PTR(interface_var)    {                                       \
     .cptr = &interface_var,                                                     \
-    .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |                                 \
+    .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |                                   \
         archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__CONTEXT_INTERFACE),   \
 }
 
-#define INSERT_CONTEXT(key, ctx) do {                               \
-    INIT_ERROR();                                                   \
-    archi_context_registry_insert(archi_process.context.registry,   \
-            (key), (ctx), &archi_process.error);                    \
-    print_error();                                                  \
-    if (archi_process.error.code != 0)                              \
-        exit(EXIT_FAILURE);                                         \
+#define CREATE_CONTEXT(key, plist) do {                                             \
+    ARCHI_ERROR_RESET();                                                            \
+    archi_context_registry_create(archi_process.context.registry, (key), interface, \
+            (archi_context_registry_params_t){.list = (plist)});                    \
+    archi_log__error(*archi_error());                                               \
+    if (archi_error()->code != 0)                                                   \
+        exit(EXIT_FAILURE);                                                         \
+} while (0)
+
+#define INSERT_CONTEXT(key, ctx) do {                                               \
+    ARCHI_ERROR_RESET();                                                            \
+    archi_context_registry_insert(archi_process.context.registry, (key), (ctx));    \
+    archi_log__error(*archi_error());                                               \
+    if (archi_error()->code != 0)                                                   \
+        exit(EXIT_FAILURE);                                                         \
 } while (0)
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -157,10 +161,6 @@ parse_args(
         int argc,
         char *argv[]
 );
-
-static
-void
-print_error(void);
 
 static
 void
@@ -270,6 +270,19 @@ main(
     if (archi_process.args.num_inputs == 0)
         return EXIT_SUCCESS;
 
+    // Initialize the error manager
+    {
+        ARCHI_LOG_INFO(__func__, "Initializing the error manager...");
+
+        if (!archi_app_manager_initialize__error())
+        {
+            ARCHI_LOG_ERROR(__func__, "Error: couldn't initialize the error manager.");
+            exit(EXIT_FAILURE);
+        }
+
+        archi_manager_ptr_init__error(archi_app_manager_ptr_get__error());
+    }
+
     // Initialize the reference counting manager
     {
         ARCHI_LOG_INFO(__func__, "Initializing the reference counting manager...");
@@ -377,21 +390,18 @@ exec_file(
     for (; contents != NULL; contents = contents->next)
     {
         // Skip everything that is not an operation list
-        if ((contents->key == NULL) || ARCHI_STRING_COMPARE(
-                    ARCHI_APP_INPUT_FILE_CONTENTS__OPERATIONS, !=, contents->key))
+        if ((contents->key == NULL) || strcmp(contents->key, /* != */
+                    ARCHI_APP_INPUT_FILE_CONTENTS__OPERATIONS))
             continue;
 
         num_operation_lists++;
 
+        if (!archi_pointer_attr_compatible(contents->value.attr,
+                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__KVLIST)))
         {
-            archi_error_t error;
-            if (!archi_pointer_attr_compatible(contents->value.attr,
-                        archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__KVLIST), &error))
-            {
-                ARCHI_LOG_WARNING(__func__, "Pointer to operation list #%zu has incorrect attributes (%s), ignoring...",
-                        num_operation_lists - 1, error.message);
-                continue;
-            }
+            ARCHI_LOG_WARNING(__func__, "Pointer to operation list #%zu has incorrect attributes (%s), ignoring...",
+                    num_operation_lists - 1, archi_error()->message);
+            continue;
         }
 
         ARCHI_LOG_INFO(__func__, "   * [file #%zu] executing operation list #%zu...",
@@ -424,26 +434,27 @@ exec_list(
                 ARCHI_LOG_ERROR(__func__, "Operation data pointer has a function type");
                 exit(EXIT_FAILURE);
             }
-            else if (!archi_pointer_valid(operation_list->value, NULL))
+            else if (!archi_pointer_valid(operation_list->value))
             {
                 ARCHI_LOG_ERROR(__func__, "Operation data pointer is invalid");
                 exit(EXIT_FAILURE);
             }
 
             // Log the operation type and data attributes
+            if (ARCHI_POINTER_TO_COMPLEX_DATA(operation_list->value.attr))
             {
                 archi_pointer_attr_t tag;
+                archi_pointer_attr_unpk__cdata(operation_list->value.attr, &tag);
 
-                if (archi_pointer_attr_unpk__cdata(operation_list->value.attr, &tag, NULL))
-                    ARCHI_LOG_DEBUG(__func__, "       operation data tag = %#jx", (uintmax_t)tag);
-                else
-                {
-                    size_t length, stride, alignment;
-                    archi_pointer_attr_unpk__pdata(operation_list->value.attr, &length, &stride, &alignment, NULL);
+                ARCHI_LOG_DEBUG(__func__, "       operation data tag = %#jx", (uintmax_t)tag);
+            }
+            else
+            {
+                size_t length, stride, alignment;
+                archi_pointer_attr_unpk__pdata(operation_list->value.attr, &length, &stride, &alignment);
 
-                    ARCHI_LOG_DEBUG(__func__, "       operation data length = %zu, stride = %zu, alignment = %zu",
-                            length, stride, alignment);
-                }
+                ARCHI_LOG_DEBUG(__func__, "       operation data length = %zu, stride = %zu, alignment = %zu",
+                        length, stride, alignment);
             }
 
             // Find the current operation function
@@ -452,7 +463,7 @@ exec_list(
                 size_t op_index = 0;
                 while (archi_app_registry_operations[op_index].name != NULL)
                 {
-                    if (ARCHI_STRING_COMPARE(operation_list->key, ==,
+                    if (!strcmp(operation_list->key, /* == */
                                 archi_app_registry_operations[op_index].name))
                     {
                         operation_fn = archi_app_registry_operations[op_index].function;
@@ -469,33 +480,31 @@ exec_list(
                 {
                     archi_print_color(ARCHI_COLOR_RESET);
 
-                    INIT_ERROR();
-                    /*********************************************/
-                    operation_fn(NULL, operation_list->value, NULL,
-                            &archi_process.error);
-                    /*********************************************/
-                    print_error();
+                    ARCHI_ERROR_RESET();
+                    /**********************************************/
+                    operation_fn(NULL, operation_list->value, NULL);
+                    /**********************************************/
+                    archi_log__error(*archi_error());
 
                     archi_print_color(ARCHI_COLOR_RESET);
 
                     archi_print_unlock();
 
-                    if (archi_process.error.code != 0)
+                    if (archi_error()->code != 0)
                         exit(EXIT_FAILURE);
                 }
 
                 // Execute the current operation
                 if (!archi_process.args.dry_run)
                 {
-                    INIT_ERROR();
-                    /********************************************/
+                    ARCHI_ERROR_RESET();
+                    /*********************************************/
                     operation_fn(archi_process.context.registry,
-                            operation_list->value, file_ref_count,
-                            &archi_process.error);
-                    /********************************************/
-                    print_error();
+                            operation_list->value, file_ref_count);
+                    /*********************************************/
+                    archi_log__error(*archi_error());
 
-                    if (archi_process.error.code != 0)
+                    if (archi_error()->code != 0)
                         exit(EXIT_FAILURE);
                 }
             }
@@ -552,6 +561,13 @@ exit_clean(void) // is called on exit() or if main() returns
                     total_increments, total_decrements, total_increments - total_decrements);
     }
 
+    if (archi_manager_ptr_get__error() != NULL)
+    {
+        ARCHI_LOG_INFO(__func__, "Finalizing the error manager...");
+
+        archi_app_manager_finalize__error();
+    }
+
     ARCHI_LOG_NOTICE(__func__, "The application has exited normally.");
 
     archi_app_manager_finalize__log();
@@ -595,10 +611,9 @@ create_context_registry(void)
     archi_rcpointer_t interface =
         INTERFACE_PTR(archi_context_interface__hashmap);
 
-    INIT_ERROR();
-    archi_process.context.registry = archi_context_initialize(
-            interface, params, &archi_process.error);
-    print_error();
+    ARCHI_ERROR_RESET();
+    archi_process.context.registry = archi_context_initialize(interface, params);
+    archi_log__error(*archi_error());
 
     if (archi_process.context.registry == NULL)
         exit(EXIT_FAILURE);
@@ -620,15 +635,7 @@ create_builtin_contexts(void)
         archi_rcpointer_t interface =
             INTERFACE_PTR(archi_context_interface__library);
 
-        INIT_ERROR();
-        archi_context_registry_create(archi_process.context.registry,
-                ARCHI_APP_REGISTRY_CONTEXT__EXECUTABLE, interface,
-                (archi_context_registry_params_t){0},
-                &archi_process.error);
-        print_error();
-
-        if (archi_process.error.code != 0)
-            exit(EXIT_FAILURE);
+        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__EXECUTABLE, NULL);
     }
     {
         ARCHI_LOG_INFO(__func__, "Creating the standard streams contexts...");
@@ -648,44 +655,15 @@ create_builtin_contexts(void)
             },
         };
 
-        // stdin
+        // standard streams
         stream_id = 0;
+        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDIN, params);
 
-        INIT_ERROR();
-        archi_context_registry_create(archi_process.context.registry,
-                ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDIN, interface,
-                (archi_context_registry_params_t){.list = params},
-                &archi_process.error);
-        print_error();
-
-        if (archi_process.error.code != 0)
-            exit(EXIT_FAILURE);
-
-        // stdout
         stream_id = 1;
+        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDOUT, params);
 
-        INIT_ERROR();
-        archi_context_registry_create(archi_process.context.registry,
-                ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDOUT, interface,
-                (archi_context_registry_params_t){.list = params},
-                &archi_process.error);
-        print_error();
-
-        if (archi_process.error.code != 0)
-            exit(EXIT_FAILURE);
-
-        // stderr
         stream_id = 2;
-
-        INIT_ERROR();
-        archi_context_registry_create(archi_process.context.registry,
-                ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDERR, interface,
-                (archi_context_registry_params_t){.list = params},
-                &archi_process.error);
-        print_error();
-
-        if (archi_process.error.code != 0)
-            exit(EXIT_FAILURE);
+        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDERR, params);
     }
 }
 
@@ -711,7 +689,7 @@ finalize_contexts(void)
         ARCHI_LOG_INFO(__func__, "Finalizing the remaining %zu contexts...",
                 archi_hashmap_num_elements(registry));
 
-        archi_hashmap_traverse(registry, false, finalize_context, NULL, NULL);
+        archi_hashmap_traverse(registry, false, finalize_context, NULL);
 
         ARCHI_LOG_INFO(__func__, "Finalizing the context registry...");
 
@@ -744,11 +722,10 @@ open_input_file(
         .readable = true,
     };
 
-    INIT_ERROR();
+    ARCHI_ERROR_RESET();
     archi_file_descriptor_t fd = archi_file_open(
-            archi_process.args.input[index], file_open_params,
-            &archi_process.error);
-    print_error();
+            archi_process.args.input[index], file_open_params);
+    archi_log__error(*archi_error());
 
     if (fd < 0)
         exit(EXIT_FAILURE);
@@ -792,18 +769,16 @@ map_input_file(
     archi_rcpointer_t interface =
         INTERFACE_PTR(archi_context_interface__file_mapping);
 
-    INIT_ERROR();
-    archi_process.context.input_file[index] = archi_context_initialize(
-            interface, params, &archi_process.error);
-    print_error();
+    ARCHI_ERROR_RESET();
+    archi_process.context.input_file[index] = archi_context_initialize(interface, params);
+    archi_log__error(*archi_error());
 
     // Close file descriptor
-    INIT_ERROR();
-    archi_file_close(fd, &archi_process.error);
-    print_error();
+    ARCHI_ERROR_RESET();
+    archi_file_close(fd);
+    archi_log__error(*archi_error());
 
-    if ((archi_process.context.input_file[index] == NULL) ||
-            (archi_process.error.code != 0))
+    if ((archi_process.context.input_file[index] == NULL) || (archi_error()->code != 0))
         exit(EXIT_FAILURE);
 }
 
@@ -813,14 +788,13 @@ check_input_file_format(
         archi_rcpointer_t input_file)
 {
     size_t length, stride;
-    archi_pointer_attr_unpk__pdata(input_file.attr, &length, &stride, NULL, &archi_process.error);
-    size_t size = length * stride;
-
-    if (archi_process.error.code != 0)
+    if (!archi_pointer_attr_unpk__pdata(input_file.attr, &length, &stride, NULL))
     {
         ARCHI_LOG_ERROR(__func__, "Error: input file mapping attributes are incorrect.");
         exit(EXIT_FAILURE);
     }
+
+    size_t size = length * stride;
 
     if (size < sizeof(archi_app_input_file_header_t))
     {
@@ -830,7 +804,8 @@ check_input_file_format(
 
     const archi_app_input_file_header_t *input_file_header = input_file.cptr;
 
-    if (strncmp(ARCHI_APP_INPUT_FILE_MAGIC, input_file_header->magic, sizeof(input_file_header->magic)) != 0)
+    if (strncmp(ARCHI_APP_INPUT_FILE_MAGIC, input_file_header->magic,
+                sizeof(input_file_header->magic)) != 0)
     {
         ARCHI_LOG_ERROR(__func__, "Error: input file format is invalid (magic bytes are incorrect).");
         exit(EXIT_FAILURE);
@@ -930,21 +905,18 @@ prepare_signal_watch_set(void)
         for (; contents != NULL; contents = contents->next)
         {
             // Skip everything that is not a signal set
-            if ((contents->key == NULL) || ARCHI_STRING_COMPARE(
-                        ARCHI_APP_INPUT_FILE_CONTENTS__SIGNALS, !=, contents->key))
+            if ((contents->key == NULL) || strcmp(contents->key, /* != */
+                        ARCHI_APP_INPUT_FILE_CONTENTS__SIGNALS))
                 continue;
 
             num_signal_sets++;
 
+            if (!archi_pointer_attr_compatible(contents->value.attr,
+                        archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_SET)))
             {
-                archi_error_t error;
-                if (!archi_pointer_attr_compatible(contents->value.attr,
-                            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_SET), &error))
-                {
-                    ARCHI_LOG_WARNING(__func__, "Pointer to signal watch set #%zu has incorrect attributes (%s), ignoring...",
-                            num_signal_sets - 1, error.message);
-                    continue;
-                }
+                ARCHI_LOG_WARNING(__func__, "Pointer to signal watch set #%zu has incorrect attributes (%s), ignoring...",
+                        num_signal_sets - 1, archi_error()->message);
+                continue;
             }
 
             archi_signal_set_const_t signal_watch_set = contents->value.cptr;
@@ -1027,15 +999,7 @@ initialize_signal_management(void)
         archi_rcpointer_t interface =
             INTERFACE_PTR(archi_context_interface__signal_handler_data__hashmap);
 
-        INIT_ERROR();
-        archi_process.signal.handler_data = archi_context_registry_create(archi_process.context.registry,
-                ARCHI_APP_REGISTRY_CONTEXT__SIGNAL_HANDLER, interface,
-                (archi_context_registry_params_t){.list = params},
-                &archi_process.error);
-        print_error();
-
-        if (archi_process.error.code != 0)
-            exit(EXIT_FAILURE);
+        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__SIGNAL_HANDLER, params);
     }
 
     ARCHI_LOG_INFO(__func__, "Starting the signal management thread...");
@@ -1047,12 +1011,11 @@ initialize_signal_management(void)
             archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_HANDLER_DATA__HASHMAP),
     };
 
-    INIT_ERROR();
-    archi_app_manager_initialize__signal(archi_process.signal.watch_set, archi_process.signal.handler,
-                &archi_process.error);
-    print_error();
+    ARCHI_ERROR_RESET();
+    archi_app_manager_initialize__signal(archi_process.signal.watch_set, archi_process.signal.handler);
+    archi_log__error(*archi_error());
 
-    if (archi_process.error.code != 0)
+    if (archi_error()->code != 0)
         exit(EXIT_FAILURE);
 
     archi_manager_ptr_init__signal(archi_app_manager_ptr_get__signal());
@@ -1197,70 +1160,6 @@ print_logo(void)
 #undef COLUMNS_2
 }
 
-void
-print_error(void)
-{
-#define LINE_LEN__CODE          128
-#define LINE_LEN__MESSAGE       (16 + ARCHI_ERROR_MESSAGE_SIZE)
-#define LINE_LEN__LOCATION_FILE (16 + PATH_MAX)
-#define LINE_LEN__LOCATION_LINE 32
-#define LINE_LEN__LOCATION_FUNC 128
-
-    char line__code[LINE_LEN__CODE];
-    char line__message[LINE_LEN__MESSAGE];
-    char line__location_file[LINE_LEN__LOCATION_FILE];
-    char line__location_line[LINE_LEN__LOCATION_LINE];
-    char line__location_func[LINE_LEN__LOCATION_FUNC];
-
-    if (archi_process.error.code != 0)
-        snprintf(line__code, LINE_LEN__CODE, "  Code: %+i (%s)\n",
-                archi_process.error.code, archi_error_code_string(archi_process.error.code));
-
-    if (archi_process.error.message[0] != '\0')
-        snprintf(line__message, LINE_LEN__MESSAGE, "  Message: %s\n", archi_process.error.message);
-    else
-        line__message[0] = '\0';
-
-    if (archi_process.error.location.file != NULL)
-        snprintf(line__location_file, LINE_LEN__LOCATION_FILE, "  File: %s\n",
-                archi_process.error.location.file);
-    else
-        line__location_file[0] = '\0';
-
-    if (archi_process.error.location.line != 0)
-        snprintf(line__location_line, LINE_LEN__LOCATION_LINE, "  Line: %i\n",
-                archi_process.error.location.line);
-    else
-        line__location_line[0] = '\0';
-
-    if (archi_process.error.location.func != NULL)
-        snprintf(line__location_func, LINE_LEN__LOCATION_FUNC, "  Function: %s()\n",
-                archi_process.error.location.func);
-    else
-        line__location_func[0] = '\0';
-
-#undef LINE_LEN__CODE
-#undef LINE_LEN__MESSAGE
-#undef LINE_LEN__LOCATION_FILE
-#undef LINE_LEN__LOCATION_LINE
-#undef LINE_LEN__LOCATION_FUNC
-
-#define SEP1    "--------------------------------"
-#define SEP2    " -------------------------------------------------------"
-
-    if (archi_process.error.code != 0)
-        ARCHI_LOG_ERROR(NULL, SEP1 "\n%s%s%s%s%s" SEP2,
-                line__code, line__message,
-                line__location_file, line__location_line, line__location_func);
-    else if (archi_process.error.message[0] != '\0')
-        ARCHI_LOG_WARNING(NULL, SEP1 "\n%s%s%s%s" SEP2,
-                line__message,
-                line__location_file, line__location_line, line__location_func);
-
-#undef SEP1
-#undef SEP2
-}
-
 ///////////////////////////////////////////////////////////////////////////////
 
 #define ARCHI_LOG_INDENTATION__DEFAULT  4
@@ -1339,19 +1238,19 @@ args_parser_func(
         case ARGKEY_VERBOSITY:
             if (arg == NULL)
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__DEFAULT_HIGHER;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "quiet"))
+            else if (!strcmp(arg, "quiet"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__QUIET;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "error"))
+            else if (!strcmp(arg, "error"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__ERROR;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "warning"))
+            else if (!strcmp(arg, "warning"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__WARNING;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "notice"))
+            else if (!strcmp(arg, "notice"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__NOTICE;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "info"))
+            else if (!strcmp(arg, "info"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__INFO;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "debug"))
+            else if (!strcmp(arg, "debug"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY__DEBUG;
-            else if (ARCHI_STRING_COMPARE(arg, ==, "max"))
+            else if (!strcmp(arg, "max"))
                 args->verbosity_level = ARCHI_LOG_VERBOSITY_MAX;
             else if ((strlen(arg) == 1) && (arg[0] >= '0') && (arg[0] <= '9'))
             {

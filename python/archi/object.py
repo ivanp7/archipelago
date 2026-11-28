@@ -1042,7 +1042,7 @@ class AppInputFile(ObjectRefTree):
         header = typ.archi_app_input_file_header_t.from_address(eff_address)
 
         header.header.addr = self.address_of()
-        header.header.size = self.total_size - c.sizeof(header.header)
+        header.header.size = self.total_size
 
 ##############################################################################
 # Registry operations: data for basic context registry operations

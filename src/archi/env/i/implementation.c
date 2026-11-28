@@ -25,6 +25,8 @@
 
 #include "archi/env/i/manager.fun.h"
 #include "archi/env/i/variable.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/string.fun.h"
 #include "manager.typ.h" // for struct archi_env_manager
 
@@ -49,24 +51,22 @@ ARCHI_MANAGER_PTR_INIT_FUNC(archi_manager_ptr_init__env)
 
 char*
 archi_env_get(
-        const char *name,
-        ARCHI_ERROR_PARAM_DECL)
+        const char *name)
 {
     if (name == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "env. variable name is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "env. variable name is NULL");
         return NULL;
     }
 
     char *value = NULL;
 
 #ifndef __STDC_NO_THREADS__
-    if ((archi_env_manager != NULL) && (archi_env_manager->getenv_lock != NULL))
+    if (archi_env_manager != NULL)
     {
-        int ret = mtx_lock(archi_env_manager->getenv_lock);
-        if (ret != thrd_success)
+        if (mtx_lock(&archi_env_manager->getenv_lock) != thrd_success)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't lock getenv() mutex");
+            ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't lock getenv() mutex");
             return NULL;
         }
     }
@@ -74,24 +74,19 @@ archi_env_get(
 
     const char *value_orig = getenv(name);
     if (value_orig == NULL) // env. variable not found
-    {
-        ARCHI_ERROR_RESET();
         goto finish;
-    }
 
     value = archi_string_copy(value_orig);
     if (value == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate string copy");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate string copy");
         goto finish;
     }
 
-    ARCHI_ERROR_RESET();
-
 finish:
 #ifndef __STDC_NO_THREADS__
-    if ((archi_env_manager != NULL) && (archi_env_manager->getenv_lock != NULL))
-        mtx_unlock(archi_env_manager->getenv_lock);
+    if (archi_env_manager != NULL)
+        mtx_unlock(&archi_env_manager->getenv_lock);
 #endif
 
     return value;

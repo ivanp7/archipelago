@@ -29,7 +29,6 @@
 
 #include "archi/file/i/handle.typ.h"
 #include "archi/file/i/file.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -39,26 +38,32 @@
  * It must not be closed using archi_file_close(),
  * otherwise it will invoke undefined behavior.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return File stream.
  */
 archi_file_stream_t
 archi_file_stream_open(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_file_open_params_t params, ///< [in] File opening parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_open_params_t params ///< [in] File opening parameters.
 );
 
 /**
  * @brief Close a file stream and its underlying descriptor.
+ *
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return True on success, otherwise false.
  */
-void
+bool
 archi_file_stream_close(
-        archi_file_stream_t file, ///< [in] File stream.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_stream_t file ///< [in] File stream.
 );
 
 /**
  * @brief Obtain file descriptor from a file stream.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return File descriptor belonging to stream.
  */

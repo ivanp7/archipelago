@@ -24,41 +24,61 @@
  */
 
 #include "archi_base/error.fun.h"
+#include "archi_base/error_manager.fun.h"
+#include "error_manager.typ.h"
 
-#include <stddef.h> // for NULL
+#ifndef __STDC_NO_THREADS__
+#  include <stdlib.h> // for malloc()
+#endif
 
 
-const char*
-archi_error_code_string(
-        archi_error_code_t code)
+static
+struct archi_error_manager *archi_error_manager;
+
+ARCHI_MANAGER_PTR_GET_FUNC(archi_manager_ptr_get__error)
 {
-    switch (code)
+    return archi_error_manager;
+}
+
+ARCHI_MANAGER_PTR_INIT_FUNC(archi_manager_ptr_init__error)
+{
+    if (archi_error_manager != NULL)
+        return;
+
+    archi_error_manager = manager;
+}
+
+/*****************************************************************************/
+
+archi_error_t*
+archi_error(void)
+{
+    static archi_error_t fallback; // not thread-local
+
+    if (archi_error_manager == NULL)
+        return &fallback;
+
+#ifndef __STDC_NO_THREADS__
+    archi_error_t *error_ptr = tss_get(archi_error_manager->error_key);
+
+    if (error_ptr == NULL)
     {
-        case 0:
-            return "SUCCESS";
+        error_ptr = malloc(sizeof(*error_ptr));
+        if (error_ptr == NULL)
+            return &fallback;
 
-#define CASE(name)  case ARCHI__##name: return #name
+        *error_ptr = (archi_error_t){0};
 
-        CASE(EUNSPECIFIED);
-        CASE(ENOTIMPL);
-
-        CASE(EFAILURE);
-
-        CASE(ECONSTRAINT);
-        CASE(ECONTRACT);
-
-        CASE(EATTRIBUTES);
-
-        CASE(EKEY);
-        CASE(EINDEX);
-
-        CASE(EMEMORY);
-        CASE(ESYSTEM);
-
-#undef CASE
-
-        default:
-            return NULL;
+        if (tss_set(archi_error_manager->error_key, error_ptr) != thrd_success)
+        {
+            free(error_ptr);
+            return &fallback;
+        }
     }
+
+    return error_ptr;
+#else
+    return archi_error_manager->error_ptr;
+#endif
 }
 

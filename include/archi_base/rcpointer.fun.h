@@ -28,7 +28,6 @@
 #define _ARCHI_BASE_RCPOINTER_FUN_H_
 
 #include "archi_base/rcpointer.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -55,12 +54,13 @@ archi_rcpointer(
  *
  * New reference counter is created for the copy.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to the copied memory, or empty pointer in case of error.
  */
 archi_rcpointer_t
 archi_rcpointer_memcopy(
-        archi_rcpointer_t source, ///< [in] Source memory.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t source ///< [in] Source memory.
 );
 
 /**
@@ -70,12 +70,13 @@ archi_rcpointer_memcopy(
  * In that case, a memory copy is allocated using archi_rcpointer_memcopy().
  * The resulting pointer is written to the output parameter.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True on success, false on error.
  */
 bool
 archi_rcpointer_claim(
-        archi_rcpointer_t *entity, ///< [in,out] Entity.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t *entity ///< [in,out] Entity.
 );
 
 /**
@@ -93,13 +94,14 @@ archi_rcpointer_abandon(
  *
  * If claiming ownership of the first entity failed, the second entity is not abandoned.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True on success, false on error.
  */
 bool
 archi_rcpointer_replace(
         archi_rcpointer_t *claimed_entity, ///< [in,out] Claimed entity.
-        archi_rcpointer_t abandoned_entity, ///< [in] Abandoned entity.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t abandoned_entity ///< [in] Abandoned entity.
 );
 
 #endif // _ARCHI_BASE_RCPOINTER_FUN_H_

@@ -190,6 +190,28 @@ enum {
     ((((archi_pointer_attr_t)1 << ARCHI_POINTER_ATTR_WIDTH__MEM_KIND) - 1)  \
      << ARCHI_POINTER_ATTR_OFFSET__MEM_KIND)
 
+/**
+ * @def
+ * @brief Mask of the bits distinguishing between primitive and complex data types.
+ */
+#define ARCHI_POINTER_ATTR_MASK__DATA_TYPE          \
+    ((((archi_pointer_attr_t)1 << ARCHI_POINTER_ATTR_WIDTH__DATA_TYPE) - 1) \
+     << ARCHI_POINTER_ATTR_OFFSET__DATA_TYPE)
+
+/**
+ * @def
+ * @brief Mask of the data tag field.
+ */
+#define ARCHI_POINTER_ATTR_MASK__DATA_TAG           \
+    (((archi_pointer_attr_t)1 << ARCHI_POINTER_ATTR_WIDTH__DATA_TAG) - 1)
+
+/**
+ * @def
+ * @brief Mask of the function tag field.
+ */
+#define ARCHI_POINTER_ATTR_MASK__FUNC_TAG           \
+    (((archi_pointer_attr_t)1 << ARCHI_POINTER_ATTR_WIDTH__FUNC_TAG) - 1)
+
 /*****************************************************************************/
 // Attributes format limits
 /*****************************************************************************/
@@ -329,6 +351,22 @@ enum {
     (((attr) & ARCHI_POINTER_ATTR_MASK__MEM_KIND)   \
      == ARCHI_POINTEE_MEM__DATA_WRITABLE)
 
+/**
+ * @def
+ * @brief Check if pointer refers to complex data.
+ */
+#define ARCHI_POINTER_TO_COMPLEX_DATA(attr)         \
+    (ARCHI_POINTER_TO_DATA((attr))                  \
+     && (((attr) & ARCHI_POINTER_ATTR_MASK__DATA_TYPE) == 0))
+
+/**
+ * @def
+ * @brief Check if pointer refers to primitive data.
+ */
+#define ARCHI_POINTER_TO_PRIMITIVE_DATA(attr)       \
+    (ARCHI_POINTER_TO_DATA((attr))                  \
+     && !ARCHI_POINTER_TO_COMPLEX_DATA((attr)))
+
 /*****************************************************************************/
 
 /**
@@ -343,12 +381,13 @@ enum {
  * @def
  * @brief Unset pointer address if it is primitive data of zero length.
  */
-#define ARCHI_POINTER_NULLIFY_EMPTY(pointer) do {       \
-    size_t archi_length;                                \
-    if (archi_pointer_attr_unpk__pdata((pointer).attr,  \
-                &archi_length, NULL, NULL, NULL) &&     \
-            (archi_length == 0))                        \
-        (pointer).ptr = NULL;                           \
+#define ARCHI_POINTER_NULLIFY_EMPTY(pointer) do {           \
+    if (ARCHI_POINTER_TO_PRIMITIVE_DATA((pointer).attr)) {  \
+        size_t archi_length;                                \
+        archi_pointer_attr_unpk__pdata((pointer).attr,      \
+                &archi_length, NULL, NULL);                 \
+        if (archi_length == 0)                              \
+            (pointer).ptr = NULL; }                         \
 } while (0)
 
 /**

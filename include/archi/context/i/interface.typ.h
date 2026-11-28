@@ -31,7 +31,6 @@
 #include "archi/context/i/callback.typ.h"
 #include "archi_base/rcpointer.typ.h"
 #include "archi_base/krcvlist.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -45,11 +44,12 @@
  * (1) return non-NULL pointer and zero error code on success;
  * (2) return NULL pointer and non-zero error code on failure.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to context data.
  */
 #define ARCHI_CONTEXT_INIT_FUNC(func_name)  archi_rcpointer_t* func_name(       \
-        const archi_krcvlist_t *params, /* [in] Initialization parameters. */   \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const archi_krcvlist_t *params) /* [in] Initialization parameters. */
 
 /**
  * @brief Context initialization function type.
@@ -87,14 +87,15 @@ typedef ARCHI_CONTEXT_FINAL_FUNC((*archi_context_final_func_t));
  * Contract:
  * (1) if `call` is false, use ARCHI_CONTEXT_YIELD() exactly once, or signal error;
  * (2) if `call` is true, use ARCHI_CONTEXT_YIELD() at most once, or signal error.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_CONTEXT_EVAL_FUNC(func_name)   void func_name(                    \
         archi_rcpointer_t *context, /* [in] Context data. */                    \
         archi_context_slot_t slot, /* [in] Slot designator. */                  \
         bool call, /* [in] Whether call semantics are used. */                  \
         const archi_krcvlist_t *params, /* [in] Call parameters. */             \
-        ARCHI_CONTEXT_CALLBACK_PARAM_DECL, /* [in] Output callback. */          \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_context_callback_t callback) /* [in] Output callback. */
 
 /**
  * @brief Context slot evaluation function type.
@@ -110,13 +111,14 @@ typedef ARCHI_CONTEXT_EVAL_FUNC((*archi_context_eval_func_t));
  * - `value` is empty (default-initialized).
  *
  * This function is intended for accepting pointers into a context.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_CONTEXT_SET_FUNC(func_name)   void func_name(                     \
         archi_rcpointer_t *context, /* [in] Context data. */                    \
         archi_context_slot_t slot, /* [in] Slot designator. */                  \
         bool unset, /* [in] Whether slot value is being unset. */               \
-        archi_rcpointer_t value, /* [in] Value to set. */                       \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_rcpointer_t value) /* [in] Value to set. */
 
 /**
  * @brief Context slot setter function type.

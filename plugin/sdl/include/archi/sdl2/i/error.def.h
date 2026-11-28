@@ -20,35 +20,28 @@
 
 /**
  * @file
- * @brief Functions for converting OpenCL status codes to strings.
+ * @brief SDL error codes.
  */
 
 #pragma once
-#ifndef _ARCHI_OPENCL_I_STRING_FUN_H_
-#define _ARCHI_OPENCL_I_STRING_FUN_H_
+#ifndef _ARCHI_SDL2_I_ERROR_DEF_H_
+#define _ARCHI_SDL2_I_ERROR_DEF_H_
 
-#include <CL/cl.h>
+#include "archi_base/error.fun.h"
 
+#include "SDL_error.h"
 
-/**
- * @brief Get OpenCL error string by code.
- *
- * @return OpenCL error string, or NULL for unknown code.
- */
-const char*
-archi_opencl_string_error(
-        cl_int err ///< Error code returned by an OpenCL operation.
-);
 
 /**
- * @brief Get OpenCL program build status string by code.
- *
- * @return OpenCL build status string.
+ * @brief Set error of the current thread (to an SDL error code).
  */
-const char*
-archi_opencl_string_build_status(
-        cl_build_status status ///< Program build status.
-);
+#define ARCHI_ERROR_SET__SDL(sdl_code, ...)  do {               \
+    ARCHI_ERROR_SET((sdl_code), "SDL", __VA_ARGS__);            \
+    const char *archi_sdl_message_ptr = SDL_GetError();         \
+    if (archi_sdl_message_ptr[0] != '\0')                       \
+        ARCHI_ERROR_MESSAGE("%s: %s", archi_error()->message,   \
+                archi_sdl_message_ptr);                         \
+} while (0)
 
-#endif // _ARCHI_OPENCL_I_STRING_FUN_H_
+#endif // _ARCHI_SDL2_I_ERROR_DEF_H_
 

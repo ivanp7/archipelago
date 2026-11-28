@@ -29,13 +29,13 @@
 
 #include "archi/file/i/handle.typ.h"
 #include "archi/file/i/file.typ.h"
-#include "archi_base/error.typ.h"
+#include "archi_base/util/span.typ.h"
 
 
 /**
  * @brief Get page size.
  *
- * @return Page size.
+ * @return Page size, or zero in case of error.
  */
 size_t
 archi_file_page_size(void);
@@ -45,25 +45,26 @@ archi_file_page_size(void);
  *
  * If config.size is 0, it means "until the end of the file".
  *
- * @return Mapped memory address or NULL in case of failure.
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return Mapped memory span: address (NULL in case of failure), and size in bytes.
  */
-void*
+archi_span_t
 archi_file_map(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_file_map_params_t params, ///< [in] File mapping parameters.
-        size_t *out_size, /// [out] Mapped memory size.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_file_map_params_t params ///< [in] File mapping parameters.
 );
 
 /**
  * @brief Unmap a memory-mapped file.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True on success, otherwise false.
  */
 bool
 archi_file_unmap(
-        void *mm,   ///< [in] Mapped memory.
-        size_t size ///< [in] Size of mapped memory.
+        archi_span_t mem ///< [in] Mapped memory span.
 );
 
 #endif // _ARCHI_FILE_I_MAP_FUN_H_

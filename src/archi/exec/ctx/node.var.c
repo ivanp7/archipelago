@@ -34,7 +34,8 @@
 #include "archi_base/tag.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
+
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__dexgraph_node {
@@ -59,37 +60,30 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_node)
         archi_plist_param_t parsed[] = {
             {.name = "name",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__rcpointer, &name, sizeof(name), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(name), NULL}},
             {.name = "operation_func",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_OPERATION)}},
-                .assign = {archi_plist_assign__rcpointer, &operation_func, sizeof(operation_func), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(operation_func), NULL}},
             {.name = "operation_data",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__rcpointer, &operation_data, sizeof(operation_data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(operation_data), NULL}},
             {.name = "transition_func",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_TRANSITION)}},
-                .assign = {archi_plist_assign__rcpointer, &transition_func, sizeof(transition_func), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(transition_func), NULL}},
             {.name = "transition_data",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__rcpointer, &transition_data, sizeof(transition_data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(transition_data), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     ARCHI_POINTER_NULLIFY_EMPTY(name);
 
     // Construct the context
-    struct archi_context_data__dexgraph_node *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__dexgraph_node){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__dexgraph_node){
         .node = {
             .ptr = malloc(sizeof(archi_dexgraph_node_t)),
             .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE |
@@ -99,32 +93,32 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_node)
 
     if (context_data->node.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate DEG node");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate DEG node");
         goto failure;
     }
 
     // Initialize references
-    if (!archi_rcpointer_claim(&name, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&name))
         goto failure;
 
     context_data->ref_name = name;
 
-    if (!archi_rcpointer_claim(&operation_func, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&operation_func))
         goto failure;
 
     context_data->ref_operation_func = operation_func;
 
-    if (!archi_rcpointer_claim(&operation_data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&operation_data))
         goto failure;
 
     context_data->ref_operation_data = operation_data;
 
-    if (!archi_rcpointer_claim(&transition_func, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&transition_func))
         goto failure;
 
     context_data->ref_transition_func = transition_func;
 
-    if (!archi_rcpointer_claim(&transition_data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&transition_data))
         goto failure;
 
     context_data->ref_transition_data = transition_data;
@@ -138,7 +132,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_node)
     node->transition.function = (archi_dexgraph_transition_func_t)context_data->ref_transition_func.fptr;
     node->transition.data = context_data->ref_transition_data.p;
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -157,8 +150,7 @@ failure:
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dexgraph_node)
 {
-    struct archi_context_data__dexgraph_node *context_data =
-        (struct archi_context_data__dexgraph_node*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_node);
 
     archi_rcpointer_abandon(context_data->ref_name);
     archi_rcpointer_abandon(context_data->ref_operation_func);
@@ -173,218 +165,162 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dexgraph_node)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dexgraph_node)
 {
-    struct archi_context_data__dexgraph_node *context_data =
-        (struct archi_context_data__dexgraph_node*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_node);
 
     archi_dexgraph_node_t *node = context_data->node.ptr;
 
     if (!call)
     {
-        if (ARCHI_STRING_COMPARE("name", ==, slot.name))
+        if (!strcmp(slot.name, "name"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_name);
         }
-        else if (ARCHI_STRING_COMPARE("operation.function", ==, slot.name))
+        else if (!strcmp(slot.name, "operation.function"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_operation_func);
         }
-        else if (ARCHI_STRING_COMPARE("operation.data", ==, slot.name))
+        else if (!strcmp(slot.name, "operation.data"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_operation_data);
         }
-        else if (ARCHI_STRING_COMPARE("transition.function", ==, slot.name))
+        else if (!strcmp(slot.name, "transition.function"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_transition_func);
         }
-        else if (ARCHI_STRING_COMPARE("transition.data", ==, slot.name))
+        else if (!strcmp(slot.name, "transition.data"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_transition_data);
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
     else
     {
-        if (ARCHI_STRING_COMPARE("execute", ==, slot.name))
+        if (!strcmp(slot.name, "execute"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
-            else if (params != NULL)
-            {
-                ARCHI_ERROR_SET(ARCHI__EKEY, "call doesn't accept parameters");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
+
+            ARCHI_CONTEXT_ASSERT__CALL_NO_PARAMS();
 
             // Execute the graph
-            archi_dexgraph_execute(node, ARCHI_ERROR_PARAM);
+            archi_dexgraph_execute(node);
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__dexgraph_node)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
-
-    struct archi_context_data__dexgraph_node *context_data =
-        (struct archi_context_data__dexgraph_node*)context;
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_node);
 
     archi_dexgraph_node_t *node = context_data->node.ptr;
 
-    if (ARCHI_STRING_COMPARE("name", ==, slot.name))
+    if (!strcmp(slot.name, "name"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(0, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(0, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a string");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a string");
             return;
         }
 
         ARCHI_POINTER_NULLIFY_EMPTY(value);
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_name, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_name))
             return;
 
         node->name = value.cptr;
         context_data->ref_name = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("operation.function", ==, slot.name))
+    else if (!strcmp(slot.name, "operation.function"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_OPERATION), NULL))
+                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_OPERATION)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a DEG operation function");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a DEG operation function");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_operation_func, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_operation_func))
             return;
 
         node->operation.function = (archi_dexgraph_operation_func_t)value.fptr;
         context_data->ref_operation_func = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("operation.data", ==, slot.name))
+    else if (!strcmp(slot.name, "operation.data"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_operation_data, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_operation_data))
             return;
 
         node->operation.data = value.p;
         context_data->ref_operation_data = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("transition.function", ==, slot.name))
+    else if (!strcmp(slot.name, "transition.function"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_TRANSITION), NULL))
+                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_TRANSITION)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a DEG transition function");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a DEG transition function");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_transition_func, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_transition_func))
             return;
 
         node->transition.function = (archi_dexgraph_transition_func_t)value.fptr;
         context_data->ref_transition_func = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("transition.data", ==, slot.name))
+    else if (!strcmp(slot.name, "transition.data"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_transition_data, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_transition_data))
             return;
 
         node->transition.data = value.p;
         context_data->ref_transition_data = value;
-
-        ARCHI_ERROR_RESET();
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

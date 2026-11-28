@@ -39,6 +39,8 @@
  *
  * If `ref_counted` is true, the real list type is `archi_krcvlist_t`.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True on success, false on failure.
  */
 bool
@@ -46,8 +48,7 @@ archi_plist_parse(
         const archi_kvlist_t *params, ///< [in] Parameter list.
         bool ref_counted, ///< [in] Whether values in the list are reference-counted.
         archi_plist_param_t parsed[], ///< [in,out] NULL-terminated array of parameter descriptions.
-        bool ignore_unknown, ///< [in] Ignore unknown parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        bool ignore_unknown ///< [in] Ignore unknown parameters.
 );
 
 /*****************************************************************************/

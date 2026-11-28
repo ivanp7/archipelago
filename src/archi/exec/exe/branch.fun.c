@@ -26,40 +26,33 @@
 #include "archi/exec/exe/branch.fun.h"
 #include "archi/exec/exe/branch.typ.h"
 #include "archi/exec/exe/tag.def.h"
-#include "archi_base/pointer.fun.h"
+#include "archi/exec/i/transition.def.h"
 
 
 ARCHI_DEXGRAPH_TRANSITION_FUNC(archi_dexgraph_transition__branch)
 {
-    archi_error_t error;
-    if (!archi_pointer_attr_compatible(data.attr,
-                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_TRANSITION_DATA__BRANCH),
-                &error))
-    {
-        ARCHI_ERROR_SET(error.code, "transition data has incorrect type: %s", error.message);
-        return NULL;
-    }
+    ARCHI_DEXGRAPH_TRANSITION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_TRANSITION_DATA__BRANCH));
 
     const archi_dexgraph_transition_data__branch_t *branch = data.cptr;
 
     if (branch == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "branch description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "branch description is NULL");
         return NULL;
     }
     else if (branch->function == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "branch condition function is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "branch condition function is NULL");
         return NULL;
     }
 
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /******************************************************/
-    bool condition = branch->function(branch->data, &error);
-    /******************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+    ARCHI_ERROR_RESET();
+    /**********************************************/
+    bool condition = branch->function(branch->data);
+    /**********************************************/
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return NULL;
 
     return branch->target[condition];

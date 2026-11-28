@@ -29,16 +29,74 @@
 
 #include "archi_base/error.typ.h"
 
+#include <stdio.h> // for snprintf()
+#include <stdlib.h> // for abort()
+
 
 /**
- * @brief Get error code string.
+ * @brief Get error of the current thread.
  *
- * @return Error code string, or NULL for non-standard codes.
+ * This function never returns NULL.
+ *
+ * @return Pointer to the current thread error.
  */
-const char*
-archi_error_code_string(
-        archi_error_code_t code ///< [in] Error code.
-);
+archi_error_t*
+archi_error(void);
+
+/*****************************************************************************/
+
+/**
+ * @brief Set error of the current thread.
+ */
+#define ARCHI_ERROR_SET(code_value, code_name, ...)    do {                     \
+    archi_error_t archi_error_local = {                                         \
+        .code = (code_value),                                                   \
+        .codename = code_name,                                                  \
+        .location = ARCHI_ERROR_LOCATION_HERE(),                                \
+    };                                                                          \
+    snprintf(archi_error_local.message, ARCHI_ERROR_MESSAGE_SIZE, __VA_ARGS__)  \
+    < 0 ? abort() : (void)0; /* suppress GCC -Wformat-truncation warning */     \
+    *archi_error() = archi_error_local;                                         \
+} while (0)
+
+/**
+ * @brief Set error of the current thread (converting code to codename using a function).
+ */
+#define ARCHI_ERROR_SET_VAR(code_value, codename_func, ...)   do {              \
+    archi_error_t archi_error_local = {                                         \
+        .code = (code_value),                                                   \
+        .location = ARCHI_ERROR_LOCATION_HERE(),                                \
+    };                                                                          \
+    snprintf(archi_error_local.codename, ARCHI_ERROR_CODENAME_SIZE, "%s",       \
+            codename_func((code_value)))                                        \
+    < 0 ? abort() : (void)0; /* suppress GCC -Wformat-truncation warning */     \
+    snprintf(archi_error_local.message, ARCHI_ERROR_MESSAGE_SIZE, __VA_ARGS__)  \
+    < 0 ? abort() : (void)0; /* suppress GCC -Wformat-truncation warning */     \
+    *archi_error() = archi_error_local;                                         \
+} while (0)
+
+/**
+ * @brief Set error of the current thread (using named error code constant).
+ */
+#define ARCHI_ERROR_SET_CONST(constant, ...)                                    \
+    ARCHI_ERROR_SET((constant), #constant, __VA_ARGS__)
+
+/**
+ * @brief Reset error of the current thread.
+ */
+#define ARCHI_ERROR_RESET() do {                                                \
+    *archi_error() = (archi_error_t){0};                                        \
+} while (0)
+
+/**
+ * @brief Modify message of the current thread error.
+ */
+#define ARCHI_ERROR_MESSAGE(...) do {                                           \
+    archi_error_t archi_error_local = *archi_error();                           \
+    snprintf(archi_error_local.message, ARCHI_ERROR_MESSAGE_SIZE, __VA_ARGS__)  \
+    < 0 ? abort() : (void)0; /* suppress GCC -Wformat-truncation warning */     \
+    *archi_error() = archi_error_local;                                         \
+} while (0)
 
 #endif // _ARCHI_BASE_ERROR_FUN_H_
 

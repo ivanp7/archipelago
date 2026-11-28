@@ -26,32 +26,25 @@
 #include "archi/file/exe/print.fun.h"
 #include "archi/file/exe/print.typ.h"
 #include "archi/file/exe/tag.def.h"
+#include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 
 #include <stdio.h> // for stdout, fprintf()
+#include <string.h> // for strlen()
 #include <wchar.h> // for wint_t
 #include <stddef.h> // for size_t, ptrdiff_t
 
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__file_printf)
 {
-    archi_error_t error;
-    if (!archi_pointer_attr_compatible(data.attr,
-                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__FILE_PRINTF),
-                &error))
-    {
-        ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-        return;
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__FILE_PRINTF));
 
     const archi_dexgraph_op_data__file_printf_t *print_data = data.cptr;
 
     if (print_data == NULL)
-    {
-        ARCHI_ERROR_RESET();
         return;
-    }
 
     FILE *stream = print_data->stream;
     if (stream == NULL)
@@ -70,14 +63,16 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__file_printf)
         }
         else if (ARCHI_POINTER_TO_FUNCTION(token.argument.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "conversion specification argument #%zu is not a data pointer", i);
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "conversion specification argument #%zu is not a data pointer", i);
             return;
         }
 
         size_t length = strlen(token.conv_spec);
         if (length < 2)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "conversion specification is too short (less than 2 characters)");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "conversion specification is too short (less than 2 characters)");
             return;
         }
 
@@ -87,25 +82,27 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__file_printf)
 
         switch (conversion_specifier)
         {
-#define CHECK_TYPE(type) do {                                                                                           \
-            if (!archi_pointer_attr_compatible(token.argument.attr,                                                     \
-                        ARCHI_POINTER_ATTR__PDATA(1, type), &error)) {                                                  \
-                ARCHI_ERROR_SET(error.code, "attributes of conversion specification argument #%zu are incorrect: %s",   \
-                        i, error.message);                                                                              \
-                return; }                                                                                               \
-            else if (token.argument.ptr == NULL) {                                                                      \
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to conversion specification argument #%zu is NULL", i);    \
-                return; }                                                                                               \
-            else if (!archi_pointer_valid(token.argument, &error)) {                                                    \
-                ARCHI_ERROR_SET(error.code, "pointer to conversion specification argument #%zu is invalid: %s",         \
-                        i, error.message);                                                                              \
-                return; }                                                                                               \
+#define CHECK_TYPE(type) do {                                                                                   \
+            if (!archi_pointer_attr_compatible(token.argument.attr,                                             \
+                        ARCHI_POINTER_ATTR__PDATA(1, type))) {                                                  \
+                ARCHI_ERROR_MESSAGE("attributes of conversion specification argument #%zu are incorrect: %s",   \
+                        i, archi_error()->message);                                                             \
+                return; }                                                                                       \
+            else if (token.argument.ptr == NULL) {                                                              \
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,                                                       \
+                        "pointer to conversion specification argument #%zu is NULL", i);                        \
+                return; }                                                                                       \
+            else if (!archi_pointer_valid(token.argument)) {                                                    \
+                ARCHI_ERROR_MESSAGE("pointer to conversion specification argument #%zu is invalid: %s",         \
+                        i, archi_error()->message);                                                             \
+                return; }                                                                                       \
         } while (0)
 
             case '%':
                 if (token.argument.ptr != NULL)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to conversion specification argument #%zu is not NULL", i);
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                            "pointer to conversion specification argument #%zu is not NULL", i);
                     return;
                 }
                 fprintf(stream, token.conv_spec);
@@ -279,9 +276,11 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__file_printf)
                 break;
 
             case 'n':
-                if (!ARCHI_POINTER_TO_WRITABLE_DATA(token.argument.attr))
+                if (!ARCHI_POINTER_TO_WRITABLE_DATA(token.argument.attr) &&
+                        !ARCHI_POINTER_TO_TRANSIENT_DATA(token.argument.attr))
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "conversion specification argument #%zu is not writable", i);
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                            "conversion specification argument #%zu is not writable", i);
                     return;
                 }
 
@@ -336,14 +335,13 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__file_printf)
                 break;
 
             default:
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "conversion specifier '%c' is not supported",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "conversion specifier '%c' is not supported",
                         conversion_specifier);
                 return;
 
 #undef CHECK_TYPE
         }
     }
-
-    ARCHI_ERROR_RESET();
 }
 

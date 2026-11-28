@@ -27,33 +27,28 @@
 #include "archi/opencl/exe/event.typ.h"
 #include "archi/opencl/exe/tag.def.h"
 #include "archi/opencl/i/event.fun.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 #include "archi/opencl/i/tag.def.h"
 #include "archi/timer/i/timer.fun.h"
+#include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
 
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_event_wait)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_EVENT_ARRAY),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_EVENT_ARRAY));
+
     if (data.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL event wait operation parameters is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "OpenCL event wait operation parameters is NULL");
         return;
     }
 
     archi_opencl_event_array_t wait_list = *(archi_opencl_event_array_t*)data.ptr;
 
-    if (!archi_opencl_event_wait(wait_list, ARCHI_ERROR_PARAM))
+    if (!archi_opencl_event_wait(wait_list))
         return;
 
     archi_opencl_event_release(wait_list);
@@ -61,37 +56,27 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_event_wait)
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_event_profile)
 {
-    {
-        archi_error_t error;
-        if (!archi_pointer_attr_compatible(data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__OPENCL_EVENT_PROFILE),
-                    &error))
-        {
-            ARCHI_ERROR_SET(error.code, "operation data has incorrect type: %s", error.message);
-            return;
-        }
-    }
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__OPENCL_EVENT_PROFILE));
 
     archi_dexgraph_op_data__opencl_event_profile_t *profiling_data = data.ptr;
 
     if (profiling_data == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL event time recording operation parameters is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "OpenCL event time recording operation parameters is NULL");
         return;
     }
     else if (profiling_data->event == NULL)
-    {
-        ARCHI_ERROR_RESET();
         return;
-    }
     else if (profiling_data->timer == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "timer is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "timer is NULL");
         return;
     }
     else if (profiling_data->from_time == profiling_data->to_time)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "specified time interval has zero size");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "specified time interval has zero size");
         return;
     }
 
@@ -104,8 +89,7 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_event_profile)
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get interval start time: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get interval start time");
             return;
         }
 
@@ -114,28 +98,25 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_event_profile)
 
         if (ret != CL_SUCCESS)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't get interval end time: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't get interval end time");
             return;
         }
     }
 
     if (interval_start > interval_end)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "interval start time exceeds end time");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "interval start time exceeds end time");
         return;
     }
 
     float seconds = (interval_end - interval_start) * 1e-9f;
     if (!archi_timer_record(profiling_data->timer, seconds))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "couldn't record time interval");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "couldn't record time interval");
         return;
     }
 
     clReleaseEvent(profiling_data->event);
     profiling_data->event = NULL;
-
-    ARCHI_ERROR_RESET();
 }
 

@@ -32,10 +32,9 @@
 #include "archi_base/ref_count.fun.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
-#include <string.h> // for strlen()
+#include <string.h> // for strcmp(), strlen()
 #include <stdbool.h>
 
 
@@ -48,25 +47,20 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__env_variable)
         archi_plist_param_t parsed[] = {
             {.name = "default_value",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__rcpointer, &default_value, sizeof(default_value), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(default_value), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     ARCHI_POINTER_NULLIFY_EMPTY(default_value);
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
-    if (!archi_rcpointer_claim(&default_value, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&default_value))
     {
         free(context_data);
         return NULL;
@@ -74,7 +68,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__env_variable)
 
     *context_data = default_value;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -88,28 +81,17 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__env_variable)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__env_variable)
 {
-    (void) params;
-
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
     if (slot.num_indices != 0)
-    {
-        ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
     archi_rcpointer_t value = *context; // default value
 
-    ARCHI_ERROR_VAR(error);
+    ARCHI_ERROR_RESET();
+    char *env_var = archi_env_get(slot.name);
 
-    char *env_var = archi_env_get(slot.name, &error);
-    ARCHI_ERROR_ASSIGN(error);
-
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return;
 
     if (env_var != NULL)
@@ -125,7 +107,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__env_variable)
         {
             free(env_var);
 
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate reference counter");
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate reference counter");
             return;
         }
     }
@@ -139,40 +121,28 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__env_variable)
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__env_variable)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("default_value", ==, slot.name))
+    if (!strcmp(slot.name, "default_value"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(0, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(0, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a string");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a string");
             return;
         }
 
         ARCHI_POINTER_NULLIFY_EMPTY(value);
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
         *context = value;
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

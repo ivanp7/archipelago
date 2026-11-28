@@ -28,7 +28,6 @@
 #define _ARCHI_AGGR_I_INTERFACE_TYP_H_
 
 #include "archi_base/rcpointer.typ.h"
-#include "archi_base/error.typ.h"
 #include "archi_base/util/size.typ.h"
 
 
@@ -71,12 +70,13 @@ typedef ARCHI_AGGR_LAYOUT_FUNC((*archi_aggr_layout_func_t));
 /**
  * @brief Signature of a function obtaining number of references in aggregate object.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Number of references.
  */
 #define ARCHI_AGGR_NUMREF_FUNC(func_name)       size_t func_name(   \
         size_t fam_length, /* [in] Flexible array length. */        \
-        const void *metadata, /* [in] Aggregate type metadata. */   \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *metadata) /* [in] Aggregate type metadata. */
 
 /**
  * @brief Type of function obtaining number of references in aggregate object.
@@ -86,14 +86,15 @@ typedef ARCHI_AGGR_NUMREF_FUNC((*archi_aggr_numref_func_t));
 /**
  * @brief Signature of a function obtaining index of a reference in aggregate object.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Index of a reference, or (size_t)-1 if member is not a reference.
  */
 #define ARCHI_AGGR_REFINDEX_FUNC(func_name)     size_t func_name(                           \
         size_t fam_length, /* [in] Flexible array length. */                                \
         const archi_aggr_member_spec_t submember[], /* [in] Submember specifier array. */   \
         size_t submember_depth, /* [in] Length of submember specifier array. */             \
-        const void *metadata, /* [in] Aggregate type metadata. */                           \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *metadata) /* [in] Aggregate type metadata. */
 
 /**
  * @brief Type of function obtaining index of a reference in aggregate object.
@@ -102,12 +103,13 @@ typedef ARCHI_AGGR_REFINDEX_FUNC((*archi_aggr_refindex_func_t));
 
 /**
  * @brief Signature of an aggregate object initialization function.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_AGGR_INIT_FUNC(func_name)         void func_name(     \
         void *object, /* [in] Aggregate object. */                  \
         size_t fam_length, /* [in] Flexible array length. */        \
-        const void *metadata, /* [in] Aggregate type metadata. */   \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *metadata) /* [in] Aggregate type metadata. */
 
 /**
  * @brief Type of aggregate object initialization function.
@@ -135,6 +137,8 @@ typedef ARCHI_AGGR_FINAL_FUNC((*archi_aggr_final_func_t));
  *
  * `submember_depth` is never equal to zero; `submember` is never NULL.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Pointer to a member, or NULL in case of failure.
  */
 #define ARCHI_AGGR_GET_FUNC(func_name)          archi_pointer_t func_name(                  \
@@ -142,8 +146,7 @@ typedef ARCHI_AGGR_FINAL_FUNC((*archi_aggr_final_func_t));
         size_t fam_length, /* [in] Flexible array length. */                                \
         const archi_aggr_member_spec_t submember[], /* [in] Submember specifier array. */   \
         size_t submember_depth, /* [in] Length of submember specifier array. */             \
-        const void *metadata, /* [in] Aggregate type metadata. */                           \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *metadata) /* [in] Aggregate type metadata. */
 
 /**
  * @brief Type of aggregate object member getter function.
@@ -154,6 +157,8 @@ typedef ARCHI_AGGR_GET_FUNC((*archi_aggr_get_func_t));
  * @brief Signature of an aggregate object member setter function.
  *
  * `submember_depth` is never equal to zero; `submember` is never NULL.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_AGGR_SET_FUNC(func_name)          void func_name(                             \
         void *object, /* [in] Aggregate object. */                                          \
@@ -161,8 +166,7 @@ typedef ARCHI_AGGR_GET_FUNC((*archi_aggr_get_func_t));
         const archi_aggr_member_spec_t submember[], /* [in] Submember specifier array. */   \
         size_t submember_depth, /* [in] Length of submember specifier array. */             \
         archi_rcpointer_t value, /* [in] Value to set. */                                   \
-        const void *metadata, /* [in] Aggregate type metadata. */                           \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        const void *metadata) /* [in] Aggregate type metadata. */
 
 /**
  * @brief Type of aggregate object member setter function.

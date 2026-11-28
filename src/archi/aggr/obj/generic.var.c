@@ -27,16 +27,16 @@
 #include "archi/aggr/obj/tag.def.h"
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/tag.def.h"
-#include "archi_base/util/string.fun.h"
 
-#include <string.h> // for memcpy()
+#include <string.h> // for strcmp(), memcpy()
 
 
 #define ARCHI_AGGR_TYPE_WALK_FUNC(func_name)   bool func_name( \
         archi_aggr_member_t member,                            \
-        void *data,                                            \
-        ARCHI_ERROR_PARAM_DECL)
+        void *data)
 
 typedef ARCHI_AGGR_TYPE_WALK_FUNC((*archi_aggr_type_walk_func_t));
 
@@ -46,17 +46,16 @@ archi_aggr_type_walk(
         const archi_aggr_member_type__aggregate_t *aggregate,
         archi_aggr_type_walk_func_t walk_fn,
         void *walk_data,
-        size_t fam_length,
-        ARCHI_ERROR_PARAM_DECL)
+        size_t fam_length)
 {
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate member description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate member description is NULL");
         return false;
     }
     else if (aggregate->members == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "array of aggregate type member descriptions is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "array of aggregate type member descriptions is NULL");
         return false;
     }
 
@@ -64,12 +63,12 @@ archi_aggr_type_walk(
     {
         if (aggregate->members[i].name == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate member name is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate member name is NULL");
             return false;
         }
         else if (aggregate->members[i].layout == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate member type layout is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate member type layout is NULL");
             return false;
         }
 
@@ -81,7 +80,7 @@ archi_aggr_type_walk(
                 break;
 
             default:
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unknown aggregate member type kind %i",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "unknown aggregate member type kind %i",
                         aggregate->members[i].kind);
                 return false;
         }
@@ -91,11 +90,10 @@ archi_aggr_type_walk(
         if ((member.length == 0) && (i == aggregate->num_members - 1))
             member.length = fam_length;
 
-        if (!walk_fn(member, walk_data, ARCHI_ERROR_PARAM))
+        if (!walk_fn(member, walk_data))
             return false;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
@@ -146,8 +144,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__count_refs)
             {
                 size_t num_subrefs = 0;
                 if (!archi_aggr_type_walk(member.aggregate,
-                            archi_aggr_type_walk__count_refs, &num_subrefs,
-                            0, ARCHI_ERROR_PARAM))
+                            archi_aggr_type_walk__count_refs, &num_subrefs, 0))
                     return false;
 
                 *num_refs += member.length * num_subrefs;
@@ -159,7 +156,6 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__count_refs)
             break;
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
@@ -169,15 +165,14 @@ ARCHI_AGGR_NUMREF_FUNC(archi_aggr_numref__generic)
     const archi_aggr_type_t *aggregate = metadata;
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
         return 0;
     }
 
     size_t num_refs = 0;
 
     if (!archi_aggr_type_walk(&aggregate->top_level,
-                archi_aggr_type_walk__count_refs, &num_refs,
-                fam_length, ARCHI_ERROR_PARAM))
+                archi_aggr_type_walk__count_refs, &num_refs, fam_length))
         return 0;
 
     return num_refs;
@@ -195,7 +190,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
 {
     struct archi_aggr_type_walk_data__get_refindex *walk_data = data;
 
-    if (ARCHI_STRING_COMPARE(walk_data->submember->name, !=, member.name)) // skip over
+    if (strcmp(walk_data->submember->name, member.name)) // skip over
     {
         switch (member.kind)
         {
@@ -208,8 +203,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
                 {
                     size_t num_subrefs = 0;
                     if (!archi_aggr_type_walk(member.aggregate,
-                                archi_aggr_type_walk__count_refs, &num_subrefs,
-                                0, ARCHI_ERROR_PARAM))
+                                archi_aggr_type_walk__count_refs, &num_subrefs, 0))
                         return false;
 
                     walk_data->ref_index += member.length * num_subrefs;
@@ -221,14 +215,13 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
                 break;
         }
 
-        ARCHI_ERROR_RESET();
         return true;
     }
     else // delve deeper
     {
         if (walk_data->submember->index >= member.length)
         {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "aggregate member index (%zu) is not less than member length (%zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "aggregate member index (%zu) is not less than member length (%zu)",
                     walk_data->submember->index, member.length);
             return false;
         }
@@ -238,7 +231,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
             case ARCHI_AGGR_MEMBER_KIND__VALUE:
                 if (walk_data->submember_depth != 1)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
                     return false;
                 }
 
@@ -248,7 +241,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
             case ARCHI_AGGR_MEMBER_KIND__POINTER:
                 if (walk_data->submember_depth != 1)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
                     return false;
                 }
 
@@ -258,7 +251,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
             case ARCHI_AGGR_MEMBER_KIND__AGGREGATE:
                 if (walk_data->submember_depth == 1)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate member of an aggregate object cannot be accessed as a whole");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate member of an aggregate object cannot be accessed as a whole");
                     return false;
                 }
 
@@ -266,8 +259,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
                 {
                     size_t num_subrefs = 0;
                     if (!archi_aggr_type_walk(member.aggregate,
-                                archi_aggr_type_walk__count_refs, &num_subrefs,
-                                0, ARCHI_ERROR_PARAM))
+                                archi_aggr_type_walk__count_refs, &num_subrefs, 0))
                         return false;
 
                     walk_data->ref_index += walk_data->submember->index * num_subrefs;
@@ -277,16 +269,14 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_refindex)
                 walk_data->submember_depth--;
 
                 if (archi_aggr_type_walk(member.aggregate,
-                            archi_aggr_type_walk__get_refindex, walk_data,
-                            0, ARCHI_ERROR_PARAM))
+                            archi_aggr_type_walk__get_refindex, walk_data, 0))
                 {
-                    ARCHI_ERROR_SET(ARCHI__EKEY, "unknown submember specified");
+                    ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "unknown submember specified");
                     return false;
                 }
                 break;
         }
 
-        ARCHI_ERROR_RESET();
         return false;
     }
 }
@@ -297,7 +287,7 @@ ARCHI_AGGR_REFINDEX_FUNC(archi_aggr_refindex__generic)
     const archi_aggr_type_t *aggregate = metadata;
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
         return 0;
     }
 
@@ -306,18 +296,15 @@ ARCHI_AGGR_REFINDEX_FUNC(archi_aggr_refindex__generic)
         .submember_depth = submember_depth,
     };
 
-    ARCHI_ERROR_VAR(error);
-
+    ARCHI_ERROR_RESET();
     bool uninterrupted = archi_aggr_type_walk(&aggregate->top_level,
-            archi_aggr_type_walk__get_refindex, &walk_data,
-            fam_length, &error);
-    ARCHI_ERROR_ASSIGN(error);
+            archi_aggr_type_walk__get_refindex, &walk_data, fam_length);
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return -1;
     else if (uninterrupted)
     {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown submember specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "unknown submember specified");
         return -1;
     }
 
@@ -330,7 +317,7 @@ ARCHI_AGGR_INIT_FUNC(archi_aggr_init__generic)
     const archi_aggr_type_t *aggregate = metadata;
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
         return;
     }
 
@@ -339,7 +326,7 @@ ARCHI_AGGR_INIT_FUNC(archi_aggr_init__generic)
         // Initialize the object
         if (aggregate->init_value == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object initialization value is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object initialization value is NULL");
             return;
         }
 
@@ -357,7 +344,7 @@ ARCHI_AGGR_INIT_FUNC(archi_aggr_init__generic)
         // Initialize the flexible array member
         if (last_member->layout == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "flexible array member description has no type description");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "flexible array member description has no type description");
             return;
         }
 
@@ -372,12 +359,10 @@ ARCHI_AGGR_INIT_FUNC(archi_aggr_init__generic)
     {
         if (fam_length != 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "non-zero flexible array length provided for an aggregate type without FAM");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "non-zero flexible array length provided for an aggregate type without FAM");
             return;
         }
     }
-
-    ARCHI_ERROR_RESET();
 }
 
 struct archi_aggr_type_walk_data__get_submember {
@@ -393,16 +378,13 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_submember)
 {
     struct archi_aggr_type_walk_data__get_submember *walk_data = data;
 
-    if (ARCHI_STRING_COMPARE(walk_data->submember->name, !=, member.name)) // skip over
-    {
-        ARCHI_ERROR_RESET();
+    if (strcmp(walk_data->submember->name, member.name)) // skip over
         return true;
-    }
     else // delve deeper
     {
         if (walk_data->submember->index >= member.length)
         {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "aggregate member index (%zu) is not less than member length (%zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "aggregate member index (%zu) is not less than member length (%zu)",
                     walk_data->submember->index, member.length);
             return false;
         }
@@ -413,7 +395,7 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_submember)
         {
             if (member.kind != ARCHI_AGGR_MEMBER_KIND__AGGREGATE)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "scalar member of an aggregate object cannot have submembers");
                 return false;
             }
 
@@ -421,10 +403,9 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_submember)
             walk_data->submember_depth--;
 
             if (archi_aggr_type_walk(member.aggregate,
-                        archi_aggr_type_walk__get_submember, walk_data,
-                        0, ARCHI_ERROR_PARAM))
+                        archi_aggr_type_walk__get_submember, walk_data, 0))
             {
-                ARCHI_ERROR_SET(ARCHI__EKEY, "unknown submember specified");
+                ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "unknown submember specified");
                 return false;
             }
         }
@@ -434,7 +415,6 @@ ARCHI_AGGR_TYPE_WALK_FUNC(archi_aggr_type_walk__get_submember)
             walk_data->member = member;
         }
 
-        ARCHI_ERROR_RESET();
         return false;
     }
 }
@@ -445,7 +425,7 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
     const archi_aggr_type_t *aggregate = metadata;
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
         return (archi_pointer_t){0};
     }
 
@@ -454,18 +434,15 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
         .submember_depth = submember_depth,
     };
 
-    ARCHI_ERROR_VAR(error);
-
+    ARCHI_ERROR_RESET();
     bool uninterrupted = archi_aggr_type_walk(&aggregate->top_level,
-            archi_aggr_type_walk__get_submember, &walk_data,
-            fam_length, &error);
-    ARCHI_ERROR_ASSIGN(error);
+            archi_aggr_type_walk__get_submember, &walk_data, fam_length);
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return (archi_pointer_t){0};
     else if (uninterrupted)
     {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown submember specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "unknown submember specified");
         return (archi_pointer_t){0};
     }
 
@@ -481,8 +458,7 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
                 if (value_type->value_tag == 0)
                 {
                     attr = archi_pointer_attr__pdata(walk_data.member.length,
-                            value_type->layout.size, value_type->layout.alignment,
-                            ARCHI_ERROR_PARAM);
+                            value_type->layout.size, value_type->layout.alignment);
 
                     if (attr == (archi_pointer_attr_t)-1)
                         return (archi_pointer_t){0};
@@ -493,7 +469,7 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
 
                     if (attr == (archi_pointer_attr_t)-1)
                     {
-                        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data tag of a value member is invalid");
+                        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data tag of a value member is invalid");
                         return (archi_pointer_t){0};
                     }
                 }
@@ -504,8 +480,7 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
             {
                 const archi_aggr_member_type__pointer_t *pointer_type = walk_data.member.pointer;
 
-                attr = archi_pointer_attr__pdata(1, pointer_type->layout.size, pointer_type->layout.alignment,
-                        ARCHI_ERROR_PARAM);
+                attr = archi_pointer_attr__pdata(1, pointer_type->layout.size, pointer_type->layout.alignment);
 
                 if (attr == (archi_pointer_attr_t)-1)
                     return (archi_pointer_t){0};
@@ -513,11 +488,10 @@ ARCHI_AGGR_GET_FUNC(archi_aggr_get__generic)
             break;
 
         default:
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "specified submember kind is not value or pointer");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "specified submember kind is not value or pointer");
             return (archi_pointer_t){0};
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_pointer_t){
         .ptr = (char*)object + walk_data.offset,
         .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE | attr,
@@ -530,7 +504,7 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
     const archi_aggr_type_t *aggregate = metadata;
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type description is NULL");
         return;
     }
 
@@ -539,18 +513,15 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
         .submember_depth = submember_depth,
     };
 
-    ARCHI_ERROR_VAR(error);
-
+    ARCHI_ERROR_RESET();
     bool uninterrupted = archi_aggr_type_walk(&aggregate->top_level,
-            archi_aggr_type_walk__get_submember, &walk_data,
-            fam_length, &error);
-    ARCHI_ERROR_ASSIGN(error);
+            archi_aggr_type_walk__get_submember, &walk_data, fam_length);
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return;
     else if (uninterrupted)
     {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown submember specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "unknown submember specified");
         return;
     }
 
@@ -565,8 +536,7 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
 
                 if (value_type->value_tag == 0)
                 {
-                    attr = archi_pointer_attr__pdata(1, value_type->layout.size, value_type->layout.alignment,
-                            ARCHI_ERROR_PARAM);
+                    attr = archi_pointer_attr__pdata(1, value_type->layout.size, value_type->layout.alignment);
 
                     if (attr == (archi_pointer_attr_t)-1)
                         return;
@@ -577,19 +547,20 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
 
                     if (attr == (archi_pointer_attr_t)-1)
                     {
-                        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data tag of a value member is invalid");
+                        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data tag of a value member is invalid");
                         return;
                     }
                 }
 
-                if (!archi_pointer_attr_compatible(value.attr, attr, &error))
+                if (!archi_pointer_attr_compatible(value.attr, attr))
                 {
-                    ARCHI_ERROR_SET(error.code, "assigned value is not compatible with the specified submember: %s", error.message);
+                    ARCHI_ERROR_MESSAGE("assigned value is not compatible with the specified submember: %s",
+                            archi_error()->message);
                     return;
                 }
                 else if (value.ptr == NULL)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "value pointer is NULL");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "value pointer is NULL");
                     return;
                 }
 
@@ -611,8 +582,7 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
 
                     case ARCHI_POINTEE_TYPE__PDATA:
                         attr = archi_pointer_attr__pdata(pointer_type->pointee_layout.length,
-                                pointer_type->pointee_layout.base.size, pointer_type->pointee_layout.base.alignment,
-                                ARCHI_ERROR_PARAM);
+                                pointer_type->pointee_layout.base.size, pointer_type->pointee_layout.base.alignment);
 
                         if (attr == (archi_pointer_attr_t)-1)
                             return;
@@ -624,7 +594,7 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
 
                         if (attr == (archi_pointer_attr_t)-1)
                         {
-                            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data tag of a pointer member is invalid");
+                            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data tag of a pointer member is invalid");
                             return;
                         }
 
@@ -635,22 +605,23 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
 
                         if (attr == 0)
                         {
-                            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "function tag of a pointer member is invalid");
+                            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "function tag of a pointer member is invalid");
                             return;
                         }
 
                         break;
 
                     default:
-                        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "unknown pointee type kind %i for pointer member encountered",
+                        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "unknown pointee type kind %i for pointer member encountered",
                                 pointer_type->pointee_kind);
                         return;
                 }
 
                 if ((pointer_type->pointee_kind != ARCHI_POINTEE_TYPE__UNSPEC) &&
-                        !archi_pointer_attr_compatible(value.attr, attr, &error))
+                        !archi_pointer_attr_compatible(value.attr, attr))
                 {
-                    ARCHI_ERROR_SET(error.code, "assigned value is not compatible with the specified submember: %s", error.message);
+                    ARCHI_ERROR_MESSAGE("assigned value is not compatible with the specified submember: %s",
+                            archi_error()->message);
                     return;
                 }
 
@@ -660,11 +631,9 @@ ARCHI_AGGR_SET_FUNC(archi_aggr_set__generic)
             break;
 
         default:
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "specified submember kind is not value or pointer");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "specified submember kind is not value or pointer");
             return;
     }
-
-    ARCHI_ERROR_RESET();
 }
 
 const archi_aggr_interface_t

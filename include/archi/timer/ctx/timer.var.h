@@ -36,9 +36,19 @@
  * Initialization parameters:
  * - "name" : (char[]) name of timer
  *
+ * Getter slots:
+ * - "name" : (char[]) name of timer
+ *
  * Calls:
+ * - "start" : start timer
+ *      returns: <nothing>
+ *      parameters: <none>
+ * - "stop" : stop timer
+ *      returns: <nothing>
+ *      parameters: <none>
  * - "reset" : reset timer
- *   <no parameters>
+ *      returns: <nothing>
+ *      parameters: <none>
  */
 extern
 const archi_context_interface_t

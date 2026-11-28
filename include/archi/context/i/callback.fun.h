@@ -33,7 +33,7 @@
 /**
  * @brief Simple getter callback function.
  */
-ARCHI_CONTEXT_CALLBACK_FUNC(archi_context_callback__getter);
+ARCHI_CONTEXT_CALLBACK_FUNC(archi_context_callback__get);
 
 #endif // _ARCHI_CONTEXT_I_CALLBACK_FUN_H_
 

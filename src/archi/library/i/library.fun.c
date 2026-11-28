@@ -24,6 +24,8 @@
  */
 
 #include "archi/library/i/library.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #include <dlfcn.h> // for dlopen(), dlclose(), dlsym()
 #include <stddef.h> // for NULL
@@ -32,8 +34,7 @@
 archi_library_handle_t
 archi_library_load(
         const char *pathname,
-        archi_library_load_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_library_load_params_t params)
 {
     int flags = params.flags;
 
@@ -50,22 +51,32 @@ archi_library_load(
     archi_library_handle_t library = dlopen(pathname, flags);
     if (library == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't load shared library");
+        ARCHI_ERROR_SET_CONST(ARCHI__ELIBRARY, "couldn't load shared library at '%s': %s",
+                pathname, dlerror());
         return NULL;
     }
 
-    ARCHI_ERROR_RESET();
     return library;
 }
 
-void
+bool
 archi_library_unload(
         archi_library_handle_t library)
 {
     if (library == NULL)
-        return;
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "shared library handle is NULL");
+        return false;
+    }
 
-    dlclose(library);
+    if (dlclose(library) != 0)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ELIBRARY, "couldn't unload shared library: %s",
+                dlerror());
+        return false;
+    }
+
+    return true;
 }
 
 void*
@@ -73,9 +84,30 @@ archi_library_get_symbol(
         archi_library_handle_t library,
         const char *symbol)
 {
-    if ((library == NULL) || (symbol == NULL))
+    if (library == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "shared library handle is NULL");
         return NULL;
+    }
+    else if (symbol == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "symbol name is NULL");
+        return NULL;
+    }
 
-    return dlsym(library, symbol);
+    // Clear the last error if there was one
+    dlerror();
+
+    // Get the symbol address
+    void *addr = dlsym(library, symbol);
+
+    // Get the error message
+    const char *error = dlerror();
+
+    if (error != NULL) // there was an error
+        ARCHI_ERROR_SET_CONST(ARCHI__ELIBRARY, "couldn't obtain address of symbol '%s': %s",
+                symbol, error);
+
+    return addr;
 }
 

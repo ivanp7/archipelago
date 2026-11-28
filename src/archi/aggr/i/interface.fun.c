@@ -29,6 +29,8 @@
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/ref_count.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #include <stdlib.h> // for malloc(), free()
 #include <stdint.h> // for uintmax_t
@@ -174,32 +176,30 @@ archi_aggr_allocate(
         archi_rcpointer_t interface,
         archi_rcpointer_t metadata,
 
-        size_t fam_length,
-
-        ARCHI_ERROR_PARAM_DECL)
+        size_t fam_length)
 {
     // Check the aggregate type interface
-    ARCHI_ERROR_VAR(error);
-
-    if (!archi_pointer_valid(interface.p, &error))
+    if (!archi_pointer_valid(interface.p))
     {
-        ARCHI_ERROR_SET(error.code, "aggregate type interface pointer is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("aggregate type interface pointer is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (!archi_pointer_attr_compatible(interface.attr,
-                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__AGGR_INTERFACE), &error))
+                archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__AGGR_INTERFACE)))
     {
-        ARCHI_ERROR_SET(error.code, "aggregate type interface pointer attributes are incorrect: %s", error.message);
+        ARCHI_ERROR_MESSAGE("aggregate type interface pointer attributes are incorrect: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (interface.cptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface pointer is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface pointer is NULL");
         return NULL;
     }
     else if (ARCHI_POINTER_TO_TRANSIENT_DATA(interface.attr))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface at transient memory");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface at transient memory");
         return NULL;
     }
 
@@ -207,40 +207,42 @@ archi_aggr_allocate(
 
     if (interface_ptr->metadata_tag > ARCHI_POINTER_ATTR_MAX__DATA_TAG)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type metadata tag is invalid");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type metadata tag is invalid");
         return NULL;
     }
     else if (interface_ptr->layout_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have layout_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have layout_fn()");
         return NULL;
     }
     else if (interface_ptr->numref_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have numref_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have numref_fn()");
         return NULL;
     }
     else if (interface_ptr->init_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have init_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have init_fn()");
         return NULL;
     }
 
     // Check the aggregate type metadata
-    if (!archi_pointer_valid(metadata.p, &error))
+    if (!archi_pointer_valid(metadata.p))
     {
-        ARCHI_ERROR_SET(error.code, "aggregate type metadata pointer is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("aggregate type metadata pointer is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (!archi_pointer_attr_compatible(metadata.attr,
-                archi_pointer_attr__cdata(interface_ptr->metadata_tag), &error))
+                archi_pointer_attr__cdata(interface_ptr->metadata_tag)))
     {
-        ARCHI_ERROR_SET(error.code, "aggregate type metadata attributes are incorrect: %s", error.message);
+        ARCHI_ERROR_MESSAGE("aggregate type metadata attributes are incorrect: %s",
+                archi_error()->message);
         return NULL;
     }
     else if (ARCHI_POINTER_TO_TRANSIENT_DATA(metadata.attr))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type metadata is at transient memory");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type metadata is at transient memory");
         return NULL;
     }
 
@@ -250,14 +252,14 @@ archi_aggr_allocate(
     /*********************************************************************/
     if ((layout.fam_stride == 0) && (fam_length != 0))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type doesn't have flexible array member");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type doesn't have flexible array member");
         return NULL;
     }
 
     size_t full_size = layout.base.size + layout.fam_stride * fam_length;
     if (full_size == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "full size of aggregate object is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "full size of aggregate object is zero");
         return NULL;
     }
 
@@ -265,47 +267,46 @@ archi_aggr_allocate(
     archi_pointer_attr_t attr;
 
     if (layout.base.size != 0)
-        attr = archi_pointer_attr__pdata(1, layout.base.size, layout.base.alignment, &error);
+        attr = archi_pointer_attr__pdata(1, layout.base.size, layout.base.alignment);
     else
-        attr = archi_pointer_attr__pdata(fam_length, layout.fam_stride, layout.base.alignment, &error);
+        attr = archi_pointer_attr__pdata(fam_length, layout.fam_stride, layout.base.alignment);
 
     if (attr == (archi_pointer_attr_t)-1)
     {
-        ARCHI_ERROR_SET(error.code, "aggregate type layout is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("aggregate type layout is invalid: %s",
+                archi_error()->message);
         return NULL;
     }
 
+    /**************************************************************/
+    archi_pointer_attr_t tag = interface_ptr->tag_fn(metadata.cptr);
+    /**************************************************************/
+    if (tag != 0)
     {
-        /**************************************************************/
-        archi_pointer_attr_t tag = interface_ptr->tag_fn(metadata.cptr);
-        /**************************************************************/
-        if (tag != 0)
-        {
-            attr = archi_pointer_attr__cdata(tag);
+        attr = archi_pointer_attr__cdata(tag);
 
-            if (attr == (archi_pointer_attr_t)-1)
-            {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type tag (%#jx) is invalid", (uintmax_t)tag);
-                return NULL;
-            }
+        if (attr == (archi_pointer_attr_t)-1)
+        {
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type tag (%#jx) is invalid",
+                    (uintmax_t)tag);
+            return NULL;
         }
     }
 
     // Obtain number of references in the aggregate object
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /**********************************************************************************/
-    size_t num_references = interface_ptr->numref_fn(fam_length, metadata.cptr, &error);
-    /**********************************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+    ARCHI_ERROR_RESET();
+    /**************************************************************************/
+    size_t num_references = interface_ptr->numref_fn(fam_length, metadata.cptr);
+    /**************************************************************************/
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return NULL;
 
     // Allocate the aggregate object handle
     archi_aggr_t aggregate = malloc(sizeof(*aggregate));
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate aggregate object handle");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate aggregate object handle");
         return NULL;
     }
 
@@ -327,7 +328,7 @@ archi_aggr_allocate(
     aggregate->object.ptr = malloc(full_size);
     if (aggregate->object.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate aggregate object memory (%zu bytes)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate aggregate object memory (%zu bytes)",
                 full_size);
         goto failure;
     }
@@ -337,7 +338,7 @@ archi_aggr_allocate(
         archi_refcount_alloc(archi_aggr_deallocator, aggregate);
     if (aggregate->object.ref_count == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate aggregate object reference counter");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate aggregate object reference counter");
         goto failure;
     }
 
@@ -347,7 +348,7 @@ archi_aggr_allocate(
         aggregate->reference = malloc(sizeof(*aggregate->reference) * num_references);
         if (aggregate->reference == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of references of aggregate object (%zu pointers)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of references of aggregate object (%zu pointers)",
                     num_references);
             goto failure;
         }
@@ -357,13 +358,12 @@ archi_aggr_allocate(
     }
 
     // Initialize the aggregate object
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /*******************************************************************************/
-    interface_ptr->init_fn(aggregate->object.ptr, fam_length, metadata.cptr, &error);
-    /*******************************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+    ARCHI_ERROR_RESET();
+    /***********************************************************************/
+    interface_ptr->init_fn(aggregate->object.ptr, fam_length, metadata.cptr);
+    /***********************************************************************/
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         goto failure;
 
     // Increase the reference count of the interface
@@ -401,87 +401,79 @@ archi_aggr_get(
         const archi_aggr_member_spec_t submember[],
         size_t submember_depth,
 
-        bool immediate_ref,
-
-        ARCHI_ERROR_PARAM_DECL)
+        bool immediate_ref)
 {
     // Perform necessary checks
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object is NULL");
         return (archi_rcpointer_t){0};
     }
     else if ((submember == NULL) && (submember_depth != 0))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object member descriptor is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object member descriptor is NULL");
         return (archi_rcpointer_t){0};
     }
 
     for (size_t i = 0; i < submember_depth; i++)
         if (submember[i].name == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object member name is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object member name is NULL");
             return (archi_rcpointer_t){0};
         }
 
     // Process the special case of zero depth
     if (submember_depth == 0)
-    {
-        ARCHI_ERROR_RESET();
         return archi_aggr_object(aggregate);
-    }
 
     // Check pointer to interface
     const archi_aggr_interface_t *interface_ptr = aggregate->interface.cptr;
     if (interface_ptr->refindex_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have refindex_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have refindex_fn()");
         return (archi_rcpointer_t){0};
     }
     else if (interface_ptr->get_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have get_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have get_fn()");
         return (archi_rcpointer_t){0};
     }
 
     // Obtain reference index of the member
-    ARCHI_ERROR_VAR(error);
-
-    /********************************************************************/
+    ARCHI_ERROR_RESET();
+    /******************************************************************/
     size_t ref_index = interface_ptr->refindex_fn(aggregate->fam_length,
-            submember, submember_depth, aggregate->metadata.cptr, &error);
-    /********************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+            submember, submember_depth, aggregate->metadata.cptr);
+    /******************************************************************/
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return (archi_rcpointer_t){0};
 
     if (!immediate_ref || (ref_index == (size_t)-1)) // value member
     {
         // Call the getter function
-        ARCHI_ERROR_VAR_UNSET(&error);
+        ARCHI_ERROR_RESET();
         /*****************************************************************************************/
         archi_pointer_t value = interface_ptr->get_fn(aggregate->object.ptr, aggregate->fam_length,
-                submember, submember_depth, aggregate->metadata.cptr, &error);
+                submember, submember_depth, aggregate->metadata.cptr);
         /*****************************************************************************************/
-        ARCHI_ERROR_ASSIGN(error);
 
-        if (error.code != 0)
+        if (archi_error()->code != 0)
             return (archi_rcpointer_t){0};
 
         if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to member is a function");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to member is a function");
             return (archi_rcpointer_t){0};
         }
         else if (value.ptr == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer to member is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer to member is NULL");
             return (archi_rcpointer_t){0};
         }
-        else if (!archi_pointer_valid(value, &error))
+        else if (!archi_pointer_valid(value))
         {
-            ARCHI_ERROR_SET(error.code, "pointer to member is invalid: %s", error.message);
+            ARCHI_ERROR_MESSAGE("pointer to member is invalid: %s", archi_error()->message);
             return (archi_rcpointer_t){0};
         }
 
@@ -492,7 +484,7 @@ archi_aggr_get(
         // Return the stored reference
         if (ref_index >= aggregate->num_references)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "reference index (%zu) is out of range (%zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "reference index (%zu) is out of range (%zu)",
                     ref_index, aggregate->num_references);
             return (archi_rcpointer_t){0};
         }
@@ -508,39 +500,36 @@ archi_aggr_set(
         const archi_aggr_member_spec_t submember[],
         size_t submember_depth,
 
-        archi_rcpointer_t value,
-
-        ARCHI_ERROR_PARAM_DECL)
+        archi_rcpointer_t value)
 {
     // Perform necessary checks
     if (aggregate == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object is NULL");
         return;
     }
     else if (submember == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object member descriptor is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object member descriptor is NULL");
         return;
     }
     else if (submember_depth == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object member depth is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object member depth is zero");
         return;
     }
 
     for (size_t i = 0; i < submember_depth; i++)
         if (submember[i].name == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate object member name is NULL");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate object member name is NULL");
             return;
         }
 
-    ARCHI_ERROR_VAR(error);
-
-    if (!archi_pointer_valid(value.p, &error))
+    if (!archi_pointer_valid(value.p))
     {
-        ARCHI_ERROR_SET(error.code, "value set to aggregate object member is invalid: %s", error.message);
+        ARCHI_ERROR_MESSAGE("value set to aggregate object member is invalid: %s",
+                archi_error()->message);
         return;
     }
 
@@ -552,29 +541,28 @@ archi_aggr_set(
     const archi_aggr_interface_t *interface_ptr = aggregate->interface.cptr;
     if (interface_ptr->refindex_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have refindex_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have refindex_fn()");
         return;
     }
     else if (interface_ptr->set_fn == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have set_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "aggregate type interface doesn't have set_fn()");
         return;
     }
 
     // Obtain reference index of the member
-    ARCHI_ERROR_VAR_UNSET(&error);
+    ARCHI_ERROR_RESET();
     /********************************************************************/
     size_t ref_index = interface_ptr->refindex_fn(aggregate->fam_length,
-            submember, submember_depth, aggregate->metadata.cptr, &error);
+            submember, submember_depth, aggregate->metadata.cptr);
     /********************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
         return;
 
     if ((ref_index != (size_t)-1) && (ref_index >= aggregate->num_references))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "reference index (%zu) is out of range (%zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "reference index (%zu) is out of range (%zu)",
                 ref_index, aggregate->num_references);
         return;
     }
@@ -582,19 +570,18 @@ archi_aggr_set(
     if (ref_index != (size_t)-1) // reference member
     {
         // Own the assigned value
-        if (!archi_rcpointer_claim(&value, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_claim(&value))
             return;
     }
 
     // Call the setter function
-    ARCHI_ERROR_VAR_UNSET(&error);
-    /***************************************************************************/
+    ARCHI_ERROR_RESET();
+    /*******************************************************************/
     interface_ptr->set_fn(aggregate->object.ptr, aggregate->fam_length,
-            submember, submember_depth, value, aggregate->metadata.cptr, &error);
-    /***************************************************************************/
-    ARCHI_ERROR_ASSIGN(error);
+            submember, submember_depth, value, aggregate->metadata.cptr);
+    /*******************************************************************/
 
-    if (error.code != 0)
+    if (archi_error()->code != 0)
     {
         archi_rcpointer_abandon(value);
         return;

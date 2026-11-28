@@ -28,9 +28,9 @@
 #define _ARCHI_BASE_POINTER_FUN_H_
 
 #include "archi_base/pointer.typ.h"
-#include "archi_base/error.typ.h"
 
-#include <stdalign.h>
+#include <stddef.h> // for size_t
+#include <stdalign.h> // for alignof()
 #include <stdbool.h>
 
 
@@ -48,14 +48,15 @@
  * The result of this function can be combined using bit OR (|)
  * with one of ARCHI_POINTEE_MEM__DATA_* constants to specify the memory kind.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Primitive data pointer attributes, or -1 on error.
  */
 archi_pointer_attr_t
 archi_pointer_attr__pdata(
-        size_t length,    ///< [in] Data length.
-        size_t stride,    ///< [in] Data stride.
-        size_t alignment, ///< [in] Data alignment.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        size_t length,   ///< [in] Data length.
+        size_t stride,   ///< [in] Data stride.
+        size_t alignment ///< [in] Data alignment.
 );
 
 /**
@@ -64,9 +65,11 @@ archi_pointer_attr__pdata(
  * The result of this macro can be combined using bit OR (|)
  * with one of ARCHI_POINTEE_MEM__DATA_* constants to specify the memory kind.
  *
+ * @note This macro sets archi_error() in case of error.
+ *
  */
 #define ARCHI_POINTER_ATTR__PDATA(length, type) \
-    archi_pointer_attr__pdata((length), sizeof(type), alignof(type), NULL)
+    archi_pointer_attr__pdata((length), sizeof(type), alignof(type))
 
 /**
  * @brief Compute pointer attributes (all bits except pointer type) for a complex data type.
@@ -75,6 +78,8 @@ archi_pointer_attr__pdata(
  *
  * The result of this function can be combined using bit OR (|)
  * with one of ARCHI_POINTEE_MEM__DATA_* constants to specify the memory kind.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Complex data pointer attributes, or -1 on error.
  */
@@ -87,6 +92,8 @@ archi_pointer_attr__cdata(
  * @brief Compute function pointer attributes.
  *
  * Function type tag must not be greater than ARCHI_POINTER_ATTR_MAX__FUNC_TAG.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return Function pointer attributes, or 0 on error.
  */
@@ -116,39 +123,42 @@ archi_pointer_attr_unpk(
 /**
  * @brief Unpack attributes of pointer to primitive data.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if attributes describes primitive data, false otherwise.
  */
 bool
 archi_pointer_attr_unpk__pdata(
         archi_pointer_attr_t attr, ///< [in] Pointer attributes.
-        size_t *out_length,    ///< [out] Data length.
-        size_t *out_stride,    ///< [out] Data stride.
-        size_t *out_alignment, ///< [out] Data alignment.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        size_t *out_length,   ///< [out] Data length.
+        size_t *out_stride,   ///< [out] Data stride.
+        size_t *out_alignment ///< [out] Data alignment.
 );
 
 /**
  * @brief Unpack attributes of pointer to complex data.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True if attributes describes complex data, false otherwise.
  */
 bool
 archi_pointer_attr_unpk__cdata(
         archi_pointer_attr_t attr, ///< [in] Pointer attributes.
-        archi_pointer_attr_t *out_tag, ///< [out] Data type tag.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_attr_t *out_tag ///< [out] Data type tag.
 );
 
 /**
  * @brief Unpack attributes of pointer to a function.
+ *
+ * @note This function sets archi_error() in case of error.
  *
  * @return True if attributes describes function, false otherwise.
  */
 bool
 archi_pointer_attr_unpk__func(
         archi_pointer_attr_t attr, ///< [in] Pointer attributes.
-        archi_pointer_attr_t *out_tag, ///< [out] Function type tag.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_attr_t *out_tag ///< [out] Function type tag.
 );
 
 /**
@@ -161,13 +171,14 @@ archi_pointer_attr_unpk__func(
  * Function attributes with tag #0 is compatible with any function attributes.
  * Data attributes with tag #0 is compatible with any data attributes (both primitive and complex).
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if attributes are compatible, false otherwise.
  */
 bool
 archi_pointer_attr_compatible(
-        archi_pointer_attr_t attr,   ///< [in] Pointer attributes.
-        archi_pointer_attr_t sample, ///< [in] Sample attributes.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_attr_t attr,  ///< [in] Pointer attributes.
+        archi_pointer_attr_t sample ///< [in] Sample attributes.
 );
 
 /*****************************************************************************/
@@ -182,12 +193,13 @@ archi_pointer_attr_compatible(
  * - the pointer is NULL and the specified data length is not zero;
  * - the pointer is non-NULL and its address does not satisfy the specified alignment requirement.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return True if the pointer is valid, false otherwise.
  */
 bool
 archi_pointer_valid(
-        archi_pointer_t p, ///< [in] Pointer.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_pointer_t p ///< [in] Pointer.
 );
 
 #endif // _ARCHI_BASE_POINTER_FUN_H_

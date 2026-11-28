@@ -31,10 +31,9 @@
 #include "archi_base/tag.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
-#include <string.h> // for memcpy(), memmove()
+#include <string.h> // for strcmp(), memcpy(), memmove()
 #include <stdint.h> // for uintmax_t
 
 
@@ -46,24 +45,19 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pointer)
     {
         archi_plist_param_t parsed[] = {
             {.name = "pointee",
-                .assign = {archi_plist_assign__rcpointer, &entity, sizeof(entity), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(entity), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Own the entity
-    if (!archi_rcpointer_claim(&entity, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&entity))
     {
         free(context_data);
         return NULL;
@@ -71,7 +65,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pointer)
 
     *context_data = entity;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -85,57 +78,36 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__pointer)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pointer)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(*context);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__pointer)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
         *context = value;
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t
@@ -159,27 +131,22 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dpointer)
         archi_plist_param_t parsed[] = {
             {.name = "pointee",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__rcpointer, &data, sizeof(data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {.name = "writable",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &writable, sizeof(writable), &writable_set}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(writable), &writable_set}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Own the data
-    if (!archi_rcpointer_claim(&data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&data))
     {
         free(context_data);
         return NULL;
@@ -187,7 +154,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dpointer)
 
     *context_data = data;
 
-    // Set writability flag
+    // Change writability if required
     if (writable_set)
     {
         context_data->attr &= ~ARCHI_POINTER_ATTR_MASK__MEM_KIND;
@@ -195,38 +162,25 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dpointer)
             ARCHI_POINTEE_MEM__DATA_GENERIC;
     }
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dpointer)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(*context);
     }
-    else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+    else if (!strcmp(slot.name, "writable"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         char writable = ARCHI_POINTER_TO_WRITABLE_DATA(context->attr);
 
@@ -239,47 +193,37 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dpointer)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__dpointer)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
         *context = value;
     }
-    else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+    else if (!strcmp(slot.name, "writable"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a boolean");
+            ARCHI_ERROR_MESSAGE("assigned value is not a boolean");
             return;
         }
 
@@ -290,12 +234,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__dpointer)
             ARCHI_POINTEE_MEM__DATA_GENERIC;
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t
@@ -322,44 +261,43 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
         archi_plist_param_t parsed[] = {
             {.name = "pointee",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__rcpointer, &data, sizeof(data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {.name = "offset",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
-                .assign = {archi_plist_assign__value, &offset, sizeof(offset), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
             {.name = "offset_unit",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &offset_unit, sizeof(offset_unit), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(offset_unit), NULL}},
             {.name = "writable",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &writable, sizeof(writable), &writable_set}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(writable), &writable_set}},
             {.name = "length",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &length, sizeof(length), &length_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(length), &length_set}},
             {.name = "stride",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &stride, sizeof(stride), &stride_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(stride), &stride_set}},
             {.name = "alignment",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &alignment, sizeof(alignment), &alignment_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(alignment), &alignment_set}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Check validness of parameters
     if (offset_unit == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer offset unit is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer offset unit is zero");
         return NULL;
     }
 
     // Parse pointer attributes
     if ((!length_set || !stride_set || !alignment_set) &&
             !archi_pointer_attr_unpk__pdata(data.attr, (!length_set ? &length : NULL),
-                (!stride_set ? &stride : NULL), (!alignment_set ? &alignment : NULL),
-                ARCHI_ERROR_PARAM))
+                (!stride_set ? &stride : NULL), (!alignment_set ? &alignment : NULL)))
         return NULL;
 
     // Check pointer alignment
@@ -374,14 +312,13 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
 
         if (addr % alignment != 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer is misaligned");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer is misaligned");
             return NULL;
         }
     }
 
     // Construct new pointer attributes
-    archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment,
-            ARCHI_ERROR_PARAM);
+    archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
     if (attr == (archi_pointer_attr_t)-1)
         return NULL;
 
@@ -397,15 +334,10 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Own the data
-    if (!archi_rcpointer_claim(&data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&data))
     {
         free(context_data);
         return NULL;
@@ -413,7 +345,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
 
     *context_data = data;
 
-    // Set writability flag
+    // Change writability if required
     if (writable_set)
     {
         context_data->attr &= ~ARCHI_POINTER_ATTR_MASK__MEM_KIND;
@@ -424,7 +356,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
     // Set pointer attributes
     context_data->attr = (context_data->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | attr;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -433,36 +364,30 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 {
     if (!call)
     {
-        if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+        if (!strcmp(slot.name, "pointee"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(*context);
         }
-        else if (ARCHI_STRING_COMPARE("", ==, slot.name))
+        else if (!strcmp(slot.name, ""))
         {
             if (slot.num_indices != 1)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
             size_t length, stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
 
             archi_context_slot_index_t offset = slot.index[0];
             if ((offset > 0) && ((size_t)offset > length))
             {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "offset (%lli) exceeds data length (%zu)", offset, length);
+                ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "offset (%lli) exceeds data length (%zu)", offset, length);
                 return;
             }
             else if ((offset < 0) && (length - offset >= (ARCHI_POINTER_ATTR_MAX__DATA_SIZE + 1) / stride))
             {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "(offset+length)*stride (%lli*%zu+%zu) exceeds ARCHI_POINTER_ATTR_MAX__DATA_SIZE",
+                ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "(offset+length)*stride (%lli*%zu+%zu) exceeds ARCHI_POINTER_ATTR_MAX__DATA_SIZE",
                         offset, stride, length);
                 return;
             }
@@ -474,7 +399,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 value = (archi_rcpointer_t){
                     .ptr = (char*)context->ptr + (ptrdiff_t)offset * (ptrdiff_t)stride,
                     .attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                        archi_pointer_attr__pdata(length - offset, stride, alignment, NULL),
+                        archi_pointer_attr__pdata(length - offset, stride, alignment),
                     .ref_count = context->ref_count,
                 };
             }
@@ -482,19 +407,16 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             {
                 value = (archi_rcpointer_t){
                     .attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                        archi_pointer_attr__pdata(0, stride, alignment, NULL),
+                        archi_pointer_attr__pdata(0, stride, alignment),
                 };
             }
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+        else if (!strcmp(slot.name, "writable"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             char writable = ARCHI_POINTER_TO_WRITABLE_DATA(context->attr);
 
@@ -506,16 +428,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+        else if (!strcmp(slot.name, "length"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t length;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, NULL, NULL, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &length, NULL, NULL);
 
             archi_rcpointer_t value = {
                 .ptr = &length,
@@ -525,16 +444,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("stride", ==, slot.name))
+        else if (!strcmp(slot.name, "stride"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t stride;
-            archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, NULL, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, NULL);
 
             archi_rcpointer_t value = {
                 .ptr = &stride,
@@ -544,18 +460,15 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("size", ==, slot.name))
+        else if (!strcmp(slot.name, "size"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t size;
             {
                 size_t length, stride;
-                archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL, NULL);
+                archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
                 size = length * stride;
             }
 
@@ -567,16 +480,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("alignment", ==, slot.name))
+        else if (!strcmp(slot.name, "alignment"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, NULL, NULL, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, NULL, NULL, &alignment);
 
             archi_rcpointer_t value = {
                 .ptr = &alignment,
@@ -587,20 +497,17 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             ARCHI_CONTEXT_YIELD(value);
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
     else
     {
-        if (ARCHI_STRING_COMPARE("shift_ptr", ==, slot.name))
+        if (!strcmp(slot.name, "shift_ptr"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment);
 
             // Parse parameters
             long long offset = 0;
@@ -608,11 +515,11 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 archi_plist_param_t parsed[] = {
                     {.name = "offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
-                        .assign = {archi_plist_assign__value, &offset, sizeof(offset), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
                     {0},
                 };
 
-                if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+                if (!archi_plist_parse(&params->n, true, parsed, false))
                     return;
             }
 
@@ -624,70 +531,59 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 else if (offset < 0)
                     context->ptr = (char*)context->ptr - (size_t)-offset * stride;
             }
-
-            ARCHI_ERROR_RESET();
         }
-        else if (ARCHI_STRING_COMPARE("set_attr", ==, slot.name))
+        else if (!strcmp(slot.name, "set_attr"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t length, stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
 
             // Parse parameters
             {
                 archi_plist_param_t parsed[] = {
                     {.name = "length",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &length, sizeof(length), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(length), NULL}},
                     {.name = "stride",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &stride, sizeof(stride), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(stride), NULL}},
                     {.name = "alignment",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &alignment, sizeof(alignment), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(alignment), NULL}},
                     {0},
                 };
 
-                if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+                if (!archi_plist_parse(&params->n, true, parsed, false))
                     return;
             }
 
             // Check validness of parameters
-            archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment,
-                    ARCHI_ERROR_PARAM);
+            archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
             if (attr == (archi_pointer_attr_t)-1)
                 return;
 
             if ((context->ptr != NULL) && ((uintptr_t)context->ptr % alignment != 0))
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer is misaligned");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer is misaligned");
                 return;
             }
 
             context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | attr;
-
-            ARCHI_ERROR_RESET();
         }
-        else if (ARCHI_STRING_COMPARE("copy", ==, slot.name))
+        else if (!strcmp(slot.name, "copy"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
             else if (!ARCHI_POINTER_TO_WRITABLE_DATA(context->attr))
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination memory is not writable");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination memory is not writable");
                 return;
             }
 
             size_t dest_length, dest_stride;
-            archi_pointer_attr_unpk__pdata(context->attr, &dest_length, &dest_stride, NULL, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &dest_length, &dest_stride, NULL);
 
             // Parse parameters
             archi_rcpointer_t source = {0};
@@ -697,50 +593,46 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 archi_plist_param_t parsed[] = {
                     {.name = "src",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                        .assign = {archi_plist_assign__rcpointer, &source, sizeof(source), &source_set}},
+                        .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(source), &source_set}},
                     {.name = "src_offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &src_offset, sizeof(src_offset), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(src_offset), NULL}},
                     {.name = "offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &dest_offset, sizeof(dest_offset), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(dest_offset), NULL}},
                     {.name = "length",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &copy_length, sizeof(copy_length), &copy_length_set}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(copy_length), &copy_length_set}},
                     {0},
                 };
 
-                if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+                if (!archi_plist_parse(&params->n, true, parsed, false))
                     return;
             }
 
             // Check validness of parameters
             if (!source_set)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source pointer is not set");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source pointer is not set");
                 return;
             }
 
             size_t src_length, src_stride;
+            if (!archi_pointer_attr_unpk__pdata(source.attr, &src_length, &src_stride, NULL))
             {
-                ARCHI_ERROR_VAR(error);
-
-                if (!archi_pointer_attr_unpk__pdata(source.attr, &src_length, &src_stride, NULL, &error))
-                {
-                    ARCHI_ERROR_SET(error.code, "source is not primitive data: %s", error.message);
-                    return;
-                }
+                ARCHI_ERROR_MESSAGE("source is not primitive data");
+                return;
             }
 
             if (dest_offset > dest_length)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
                         dest_offset, dest_length);
                 return;
             }
             else if (src_offset > src_length)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source offset (%zu) exceeds source length (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source offset (%zu) exceeds source length (%zu)",
                         src_offset, src_length);
                 return;
             }
@@ -752,12 +644,12 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             {
                 if (context->ptr == NULL)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination pointer is NULL");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination pointer is NULL");
                     return;
                 }
                 else if (source.ptr == NULL)
                 {
-                    ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "source pointer is NULL");
+                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source pointer is NULL");
                     return;
                 }
             }
@@ -766,20 +658,20 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             if (copy_size % src_stride != 0)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "copied area size (%zu) is not divisible by source stride (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area size (%zu) is not divisible by source stride (%zu)",
                         copy_size, src_stride);
                 return;
             }
 
             if (dest_offset + copy_length > dest_length)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of destination bounds (length = %zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of destination bounds (length = %zu)",
                         dest_offset, copy_length, dest_length);
                 return;
             }
             else if (src_offset + (copy_size / src_stride) > src_length)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of source bounds (length = %zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of source bounds (length = %zu)",
                         src_offset, copy_size / src_stride, src_length);
                 return;
             }
@@ -788,24 +680,19 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             memmove((char*)context->ptr + dest_offset * dest_stride,
                     (const char*)source.cptr + src_offset * src_stride,
                     copy_size);
-
-            ARCHI_ERROR_RESET();
         }
-        else if (ARCHI_STRING_COMPARE("fill", ==, slot.name))
+        else if (!strcmp(slot.name, "fill"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
             else if (!ARCHI_POINTER_TO_WRITABLE_DATA(context->attr))
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination memory is not writable");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination memory is not writable");
                 return;
             }
 
             size_t length, stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
 
             // Parse parameters
             archi_rcpointer_t pattern = {0};
@@ -814,31 +701,31 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             {
                 archi_plist_param_t parsed[] = {
                     {.name = "pattern",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__pdata(1, stride, alignment, NULL)}},
-                        .assign = {archi_plist_assign__rcpointer, &pattern, sizeof(pattern), &pattern_set}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__pdata(1, stride, alignment)}},
+                        .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(pattern), &pattern_set}},
                     {.name = "offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &offset, sizeof(offset), NULL}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
                     {.name = "length",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                        .assign = {archi_plist_assign__value, &fill_length, sizeof(fill_length), &fill_length_set}},
+                        .assign = {archi_plist_assign__value, ARCHI_SPAN(fill_length), &fill_length_set}},
                     {0},
                 };
 
-                if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+                if (!archi_plist_parse(&params->n, true, parsed, false))
                     return;
             }
 
             // Check validness of parameters
             if (!pattern_set)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pattern pointer is not set");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pattern pointer is not set");
                 return;
             }
 
             if (offset > length)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
                         offset, length);
                 return;
             }
@@ -847,11 +734,11 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 fill_length = length;
 
             size_t pattern_length;
-            archi_pointer_attr_unpk__pdata(pattern.attr, &pattern_length, NULL, NULL, NULL);
+            archi_pointer_attr_unpk__pdata(pattern.attr, &pattern_length, NULL, NULL);
 
             if (fill_length % pattern_length != 0)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "filled destination length (%zu) is not divisible by pattern length (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "filled destination length (%zu) is not divisible by pattern length (%zu)",
                         fill_length, pattern_length);
                 return;
             }
@@ -862,52 +749,40 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             for (size_t i = 0; i < num_patterns; i++)
                 memcpy((char*)context->ptr + (offset + pattern_length * i) * stride,
                         pattern.cptr, pattern_size);
-
-            ARCHI_ERROR_RESET();
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
+        else if (!archi_pointer_attr_unpk__pdata(value.attr, NULL, NULL, NULL))
         {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
-        else if (!archi_pointer_attr_unpk__pdata(value.attr, NULL, NULL, NULL, NULL))
-        {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not primitive data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not primitive data");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
         *context = value;
     }
-    else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+    else if (!strcmp(slot.name, "writable"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a boolean");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a boolean");
             return;
         }
 
@@ -917,62 +792,55 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
         context->attr |= writable ? ARCHI_POINTEE_MEM__DATA_WRITABLE :
             ARCHI_POINTEE_MEM__DATA_GENERIC;
     }
-    else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+    else if (!strcmp(slot.name, "length"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
             return;
         }
 
         size_t length = *(size_t*)value.ptr;
 
         size_t stride, alignment;
-        archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment, NULL);
+        archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment);
 
-        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment,
-                ARCHI_ERROR_PARAM);
+        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
         if (attr == (archi_pointer_attr_t)-1)
             return;
 
         context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | attr;
     }
-    else if (ARCHI_STRING_COMPARE("stride", ==, slot.name))
+    else if (!strcmp(slot.name, "stride"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
             return;
         }
 
         size_t stride = *(size_t*)value.ptr;
         if (stride == 0)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned stride is 0");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned stride is 0");
             return;
         }
 
         size_t length, alignment;
         {
             size_t old_stride;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &old_stride, &alignment, NULL);
+            archi_pointer_attr_unpk__pdata(context->attr, &length, &old_stride, &alignment);
 
             size_t size = length * old_stride;
             if (size % stride != 0)
             {
-                ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data size (%zu) is not divisible by new stride (%zu)",
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data size (%zu) is not divisible by new stride (%zu)",
                         size, stride);
                 return;
             }
@@ -980,40 +848,35 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
             length = size / stride;
         }
 
-        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment,
-                ARCHI_ERROR_PARAM);
+        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
         if (attr == (archi_pointer_attr_t)-1)
             return;
 
         context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | attr;
     }
-    else if (ARCHI_STRING_COMPARE("alignment", ==, slot.name))
+    else if (!strcmp(slot.name, "alignment"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
             return;
         }
 
         size_t alignment = *(size_t*)value.ptr;
 
         size_t length, stride;
-        archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL, NULL);
+        archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
 
-        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment,
-                ARCHI_ERROR_PARAM);
+        archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
         if (attr == (archi_pointer_attr_t)-1)
             return;
 
         if ((context->ptr != NULL) && ((uintptr_t)context->ptr % alignment != 0))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned alignment (%zu) is greater then pointer alignment",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned alignment (%zu) is greater then pointer alignment",
                     alignment);
             return;
         }
@@ -1021,12 +884,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
         context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | attr;
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t
@@ -1053,35 +911,35 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
         archi_plist_param_t parsed[] = {
             {.name = "pointee",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                .assign = {archi_plist_assign__rcpointer, &data, sizeof(data), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {.name = "offset",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
-                .assign = {archi_plist_assign__value, &offset, sizeof(offset), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
             {.name = "offset_unit",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &offset_unit, sizeof(offset_unit), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(offset_unit), NULL}},
             {.name = "writable",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &writable, sizeof(writable), &writable_set}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(writable), &writable_set}},
             {.name = "tag",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)}},
-                .assign = {archi_plist_assign__value, &tag, sizeof(tag), &tag_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(tag), &tag_set}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Check validness of parameters
     if (offset_unit == 0)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "pointer offset unit is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pointer offset unit is zero");
         return NULL;
     }
     else if (tag > ARCHI_POINTER_ATTR_MAX__DATA_TAG)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__DATA_TAG",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__DATA_TAG",
                 (uintmax_t)tag);
         return NULL;
     }
@@ -1096,15 +954,10 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Own the data
-    if (!archi_rcpointer_claim(&data, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&data))
     {
         free(context_data);
         return NULL;
@@ -1112,7 +965,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
 
     *context_data = data;
 
-    // Set writability flag
+    // Change writability if required
     if (writable_set)
     {
         context_data->attr &= ~ARCHI_POINTER_ATTR_MASK__MEM_KIND;
@@ -1121,41 +974,29 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
     }
 
     // Set data type tag
-    if (tag_set || !archi_pointer_attr_unpk__cdata(context_data->attr, NULL, NULL))
-        context_data->attr = (context_data->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | archi_pointer_attr__cdata(tag);
+    if (tag_set || !ARCHI_POINTER_TO_COMPLEX_DATA(context_data->attr))
+        context_data->attr = (context_data->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
+            archi_pointer_attr__cdata(tag);
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__cdpointer)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(*context);
     }
-    else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+    else if (!strcmp(slot.name, "writable"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         char writable = ARCHI_POINTER_TO_WRITABLE_DATA(context->attr);
 
@@ -1167,17 +1008,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__cdpointer)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("tag", ==, slot.name))
+    else if (!strcmp(slot.name, "tag"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_pointer_attr_t tag;
-        if (!archi_pointer_attr_unpk__cdata(context->attr, &tag, ARCHI_ERROR_PARAM))
-            return;
+        archi_pointer_attr_unpk__cdata(context->attr, &tag);
 
         archi_rcpointer_t value = {
             .ptr = &tag,
@@ -1188,50 +1025,41 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__cdpointer)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__cdpointer)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
-        if (!archi_pointer_attr_unpk__cdata(value.attr, NULL, NULL))
-            value.attr = (value.attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | archi_pointer_attr__cdata(0);
+        if (!ARCHI_POINTER_TO_COMPLEX_DATA(value.attr))
+            value.attr = (value.attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
+                archi_pointer_attr__cdata(0);
 
         *context = value;
     }
-    else if (ARCHI_STRING_COMPARE("writable", ==, slot.name))
+    else if (!strcmp(slot.name, "writable"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a boolean");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a boolean");
             return;
         }
 
@@ -1241,37 +1069,30 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__cdpointer)
         context->attr |= writable ? ARCHI_POINTEE_MEM__DATA_WRITABLE :
             ARCHI_POINTEE_MEM__DATA_GENERIC;
     }
-    else if (ARCHI_STRING_COMPARE("tag", ==, slot.name))
+    else if (!strcmp(slot.name, "tag"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not pointer attributes");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not pointer attributes");
             return;
         }
 
         archi_pointer_attr_t tag = *(archi_pointer_attr_t*)value.ptr;
         if (tag > ARCHI_POINTER_ATTR_MAX__DATA_TAG)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "data type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__DATA_TAG",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__DATA_TAG",
                     (uintmax_t)tag);
             return;
         }
 
-        context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) | archi_pointer_attr__cdata(tag);
+        context->attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
+            archi_pointer_attr__cdata(tag);
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t
@@ -1288,42 +1109,37 @@ static
 ARCHI_CONTEXT_INIT_FUNC(archi_context_init__fpointer)
 {
     // Parse parameters
-    archi_rcpointer_t function = {.attr = archi_pointer_attr__func(0)};
+    archi_rcpointer_t function = ARCHI_POINTER_NULL_FUNCTION;
     archi_pointer_attr_t tag = 0;
     bool tag_set = false;
     {
         archi_plist_param_t parsed[] = {
             {.name = "pointee",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__func(0)}},
-                .assign = {archi_plist_assign__rcpointer, &function, sizeof(function), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(function), NULL}},
             {.name = "tag",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)}},
-                .assign = {archi_plist_assign__value, &tag, sizeof(tag), &tag_set}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(tag), &tag_set}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Check validness of parameters
     if (tag > ARCHI_POINTER_ATTR_MAX__FUNC_TAG)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "function type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__FUNC_TAG",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "function type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__FUNC_TAG",
                 (uintmax_t)tag);
         return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){0};
 
     // Own the data
-    if (!archi_rcpointer_claim(&function, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&function))
     {
         free(context_data);
         return NULL;
@@ -1335,42 +1151,28 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__fpointer)
     if (tag_set)
         context_data->attr = archi_pointer_attr__func(tag);
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__fpointer)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(*context);
     }
-    else if (ARCHI_STRING_COMPARE("tag", ==, slot.name))
+    else if (!strcmp(slot.name, "tag"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_pointer_attr_t tag;
-        if (!archi_pointer_attr_unpk__func(context->attr, &tag, ARCHI_ERROR_PARAM))
-            return;
+        archi_pointer_attr_unpk__func(context->attr, &tag);
 
         archi_rcpointer_t value = {
             .ptr = &tag,
@@ -1381,54 +1183,44 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__fpointer)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__fpointer)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
 
-    if (ARCHI_STRING_COMPARE("pointee", ==, slot.name))
+    if (!strcmp(slot.name, "pointee"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a function");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a function");
             return;
         }
 
-        if (!archi_rcpointer_replace(&value, *context, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, *context))
             return;
 
         *context = value;
     }
-    else if (ARCHI_STRING_COMPARE("tag", ==, slot.name))
+    else if (!strcmp(slot.name, "tag"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(1, archi_pointer_attr_t)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not pointer attributes");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not pointer attributes");
             return;
         }
 
         archi_pointer_attr_t tag = *(archi_pointer_attr_t*)value.ptr;
         if (tag > ARCHI_POINTER_ATTR_MAX__FUNC_TAG)
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "function type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__FUNC_TAG",
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "function type tag (%#jx) exceeds ARCHI_POINTER_ATTR_MAX__FUNC_TAG",
                     (uintmax_t)tag);
             return;
         }
@@ -1436,12 +1228,7 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__fpointer)
         context->attr = archi_pointer_attr__func(tag);
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
-
-    ARCHI_ERROR_RESET();
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

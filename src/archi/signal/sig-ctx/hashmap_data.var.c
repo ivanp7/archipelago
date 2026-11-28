@@ -33,9 +33,9 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 static
@@ -47,35 +47,33 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__signal_handler_data__hashmap)
         archi_plist_param_t parsed[] = {
             {.name = "params",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, archi_hashmap_alloc_params_t)}},
-                .assign = {archi_plist_assign__value, &hashmap_alloc_params, sizeof(hashmap_alloc_params), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(hashmap_alloc_params), NULL}},
             {.name = "capacity",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &hashmap_alloc_params.capacity, sizeof(hashmap_alloc_params.capacity), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(hashmap_alloc_params.capacity), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     // Construct the context
-    archi_rcpointer_t *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
+    ARCHI_CONTEXT_DATA_ALLOC(archi_rcpointer_t){
+        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_HANDLER_DATA__HASHMAP),
+    };
 
     archi_signal_handler_data__hashmap_t *handler_data = malloc(sizeof(*handler_data));
     if (handler_data == NULL)
     {
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate signal handler data");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate signal handler data");
         return NULL;
     }
 
-    handler_data->hashmap = archi_hashmap_alloc(NULL, hashmap_alloc_params, ARCHI_ERROR_PARAM);
+    handler_data->hashmap = archi_hashmap_alloc(NULL, hashmap_alloc_params);
     if (handler_data->hashmap == NULL)
     {
         free(handler_data);
@@ -84,26 +82,18 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__signal_handler_data__hashmap)
         return NULL;
     }
 
+    if (mtx_init(&handler_data->hashmap_lock, mtx_plain) != thrd_success)
     {
-        int ret = mtx_init(&handler_data->hashmap_lock, mtx_plain);
-        if (ret != thrd_success)
-        {
-            archi_hashmap_free(handler_data->hashmap);
-            free(handler_data);
-            free(context_data);
+        archi_hashmap_free(handler_data->hashmap);
+        free(handler_data);
+        free(context_data);
 
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize hashmap guard mutex");
-            return NULL;
-        }
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize hashmap guard mutex");
+        return NULL;
     }
 
-    *context_data = (archi_rcpointer_t){
-        .ptr = handler_data,
-        .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
-            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__SIGNAL_HANDLER_DATA__HASHMAP),
-    };
+    context_data->ptr = handler_data;
 
-    ARCHI_ERROR_RESET();
     return context_data;
 }
 
@@ -121,42 +111,28 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__signal_handler_data__hashmap)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__signal_handler_data__hashmap)
 {
-    (void) params;
-
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
 
     if (slot.num_indices != 0)
-    {
-        ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
     archi_signal_handler_data__hashmap_t *handler_data = context->ptr;
 
+    if (mtx_lock(&handler_data->hashmap_lock) != thrd_success)
     {
-        int ret = mtx_lock(&handler_data->hashmap_lock);
-        if (ret != thrd_success)
-        {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't lock hashmap mutex");
-            return;
-        }
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't lock hashmap mutex");
+        return;
     }
 
     archi_rcpointer_t value = {0};
 
-    ARCHI_ERROR_VAR(error);
-
-    bool success = archi_hashmap_get(handler_data->hashmap, slot.name, &value, &error);
-    ARCHI_ERROR_ASSIGN(error);
+    ARCHI_ERROR_RESET();
+    bool success = archi_hashmap_get(handler_data->hashmap, slot.name, &value);
 
     if (!success)
     {
-        if (error.code == 0)
-            ARCHI_ERROR_SET(ARCHI__EKEY, "signal handler '%s' not found", slot.name);
+        if (archi_error()->code == 0)
+            ARCHI_ERROR_SET_CONST(ARCHI__EKEY, "signal handler '%s' not found", slot.name);
 
         mtx_unlock(&handler_data->hashmap_lock);
         return;
@@ -171,26 +147,20 @@ static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__signal_handler_data__hashmap)
 {
     if (slot.num_indices != 0)
-    {
-        ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
     else if (!archi_pointer_attr_compatible(value.attr,
-                ARCHI_POINTER_ATTR__PDATA(value.ptr != NULL, archi_signal_handler_t), NULL))
+                ARCHI_POINTER_ATTR__PDATA(value.ptr != NULL, archi_signal_handler_t)))
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a signal handler");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a signal handler");
         return;
     }
 
     archi_signal_handler_data__hashmap_t *handler_data = context->ptr;
 
+    if (mtx_lock(&handler_data->hashmap_lock) != thrd_success)
     {
-        int ret = mtx_lock(&handler_data->hashmap_lock);
-        if (ret != thrd_success)
-        {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't lock hashmap mutex");
-            return;
-        }
+        ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't lock hashmap mutex");
+        return;
     }
 
     if (!unset && (value.ptr != NULL)) // set handler
@@ -199,14 +169,12 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__signal_handler_data__hashmap)
             .insertion_allowed = true,
             .update_allowed = true,
         };
-
-        archi_hashmap_set(handler_data->hashmap, slot.name, value, params, ARCHI_ERROR_PARAM);
+        archi_hashmap_set(handler_data->hashmap, slot.name, value, params);
     }
     else // unset handler
     {
         archi_hashmap_unset_params_t params = {0};
-
-        archi_hashmap_unset(handler_data->hashmap, slot.name, params, ARCHI_ERROR_PARAM);
+        archi_hashmap_unset(handler_data->hashmap, slot.name, params);
     }
 
     mtx_unlock(&handler_data->hashmap_lock);

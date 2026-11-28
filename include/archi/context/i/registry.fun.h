@@ -30,7 +30,6 @@
 #include "archi/context/i/registry.typ.h"
 #include "archi/context/i/handle.typ.h"
 #include "archi/context/i/slot.typ.h"
-#include "archi_base/error.typ.h"
 
 #include <stdbool.h>
 
@@ -40,13 +39,14 @@
  *
  * @note This function returns NULL for non-context values stored in a registry.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Context stored under the specified key, or NULL in case of failure.
  */
 archi_context_t
 archi_context_registry_get(
         archi_context_t registry, ///< [in] Context registry.
-        const char *key, ///< [in] Context key.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const char *key ///< [in] Context key.
 );
 
 /**
@@ -77,34 +77,37 @@ archi_context_registry_key_available(
 
 /**
  * @brief Context registry operation: delete a context.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_delete(
         archi_context_t registry, ///< [in] Context registry.
-        const char *key, ///< [in] Deleted context key.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const char *key ///< [in] Deleted context key.
 );
 
 /**
  * @brief Context registry operation: create a context alias.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_alias(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a created context alias.
-        const char *original_key, ///< [in] Original context key.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        const char *original_key ///< [in] Original context key.
 );
 
 /**
  * @brief Context registry operation: insert a context.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_insert(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a inserted context.
-        archi_context_t context, ///< [in] Context to insert.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_t context ///< [in] Context to insert.
 );
 
 /**
@@ -113,6 +116,8 @@ archi_context_registry_insert(
  * @note Tail of the list passed as `init_params.list` is modified during the operation
  * and restored to its original state before return.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Created context, or NULL in case of failure.
  */
 archi_context_t
@@ -120,8 +125,7 @@ archi_context_registry_create(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a created context.
         archi_rcpointer_t interface, ///< [in] Context interface.
-        archi_context_registry_params_t init_params, ///< [in] Context initialization parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_registry_params_t init_params ///< [in] Context initialization parameters.
 );
 
 /**
@@ -130,6 +134,8 @@ archi_context_registry_create(
  * @note Tail of the list passed as `init_params.list` is modified during the operation
  * and restored to its original state before return.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Created context, or NULL in case of failure.
  */
 archi_context_t
@@ -137,8 +143,7 @@ archi_context_registry_create_as(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a created context.
         const char *sample_key, ///< [in] Key of a context with the required interface.
-        archi_context_registry_params_t init_params, ///< [in] Context initialization parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_registry_params_t init_params ///< [in] Context initialization parameters.
 );
 
 /**
@@ -148,6 +153,8 @@ archi_context_registry_create_as(
  * @note Tail of the list passed as `init_params.list` is modified during the operation
  * and restored to its original state before return.
  *
+ * @note This function sets archi_error() in case of error.
+ *
  * @return Created context, or NULL in case of failure.
  */
 archi_context_t
@@ -156,8 +163,7 @@ archi_context_registry_create_from(
         const char *key, ///< [in] Key of a created context.
         const char *source_key, ///< [in] Key of an interface source context.
         archi_context_slot_t source_slot, ///< [in] Source context slot.
-        archi_context_registry_params_t init_params, ///< [in] Context initialization parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_registry_params_t init_params ///< [in] Context initialization parameters.
 );
 
 /**
@@ -165,29 +171,33 @@ archi_context_registry_create_from(
  *
  * @note Tail of the list passed as `call_params.list` is modified during the operation
  * and restored to its original state before return.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_invoke(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a target context.
         archi_context_slot_t slot, ///< [in] Target context slot.
-        archi_context_registry_params_t call_params, ///< [in] Context call parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_registry_params_t call_params ///< [in] Context call parameters.
 );
 
 /**
  * @brief Context registry operation: unassign a context slot.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_unassign(
         archi_context_t registry, ///< [in] Context registry.
         const char *key, ///< [in] Key of a target context.
-        archi_context_slot_t slot, ///< [in] Target context slot.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_slot_t slot ///< [in] Target context slot.
 );
 
 /**
  * @brief Context registry operation: assign a value to a context slot.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_assign(
@@ -195,13 +205,14 @@ archi_context_registry_assign(
         const char *key, ///< [in] Key of a target context.
         archi_context_slot_t slot, ///< [in] Target context slot.
         bool weak_ref, ///< [in] Whether reference counter of the assigned value must be unset.
-        archi_rcpointer_t value, ///< [in] Assigned value.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_rcpointer_t value ///< [in] Assigned value.
 );
 
 /**
  * @brief Context registry operation: assign a value to a context slot
  * (with the value obtained from a slot of another context).
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_assign_slot(
@@ -210,13 +221,14 @@ archi_context_registry_assign_slot(
         archi_context_slot_t slot, ///< [in] Target context slot.
         bool weak_ref, ///< [in] Whether reference counter of the assigned value must be unset.
         const char *source_key, ///< [in] Key of a source context.
-        archi_context_slot_t source_slot, ///< [in] Source context slot.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_slot_t source_slot ///< [in] Source context slot.
 );
 
 /**
  * @brief Context registry operation: assign a value to a context slot
  * (with the value obtained from a call of another context).
+ *
+ * @note This function sets archi_error() in case of error.
  */
 void
 archi_context_registry_assign_call(
@@ -226,8 +238,7 @@ archi_context_registry_assign_call(
         bool weak_ref, ///< [in] Whether reference counter of the assigned value must be unset.
         const char *source_key, ///< [in] Key of an interface source context.
         archi_context_slot_t source_slot, ///< [in] Source context slot.
-        archi_context_registry_params_t source_call_params, ///< [in] Source context call parameters.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_context_registry_params_t source_call_params ///< [in] Source context call parameters.
 );
 
 #endif // _ARCHI_CONTEXT_I_REGISTRY_FUN_H_

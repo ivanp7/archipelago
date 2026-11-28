@@ -28,7 +28,6 @@
 #define _ARCHI_CONTEXT_I_CALLBACK_TYP_H_
 
 #include "archi_base/rcpointer.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -37,11 +36,12 @@
  * This function is intended for processing resources obtained from a context.
  *
  * @note Callback functions should be called exactly once, or, in case of error, never.
+ *
+ * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_CONTEXT_CALLBACK_FUNC(func_name)  void func_name(             \
         archi_rcpointer_t value, /* [in] Pointer to a value/resource. */    \
-        archi_pointer_t data, /* [in,out] Callback function data. */        \
-        ARCHI_ERROR_PARAM_DECL) /* [out] Error. */
+        archi_pointer_t data) /* [in,out] Callback function data. */
 
 /**
  * @brief Type for context callback function.
@@ -55,17 +55,6 @@ typedef struct archi_context_callback {
     archi_context_callback_func_t function; ///< Callback function.
     archi_pointer_t data; ///< Callback function data.
 } archi_context_callback_t;
-
-/**
- * @brief Context callback parameter identifier.
- */
-#define ARCHI_CONTEXT_CALLBACK_PARAM        archi_parameter_context_callback
-
-/**
- * @brief Context callback parameter declaration for function parameter lists.
- */
-#define ARCHI_CONTEXT_CALLBACK_PARAM_DECL   \
-    archi_context_callback_t ARCHI_CONTEXT_CALLBACK_PARAM
 
 #endif // _ARCHI_CONTEXT_I_CALLBACK_TYP_H_
 

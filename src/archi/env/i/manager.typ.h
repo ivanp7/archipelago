@@ -35,7 +35,7 @@
 
 struct archi_env_manager {
 #ifndef __STDC_NO_THREADS__
-    mtx_t *getenv_lock; ///< getenv() protection mutex.
+    mtx_t getenv_lock; ///< getenv() protection mutex.
 #endif
 
     bool initialized; ///< Whether the manager was initialized.

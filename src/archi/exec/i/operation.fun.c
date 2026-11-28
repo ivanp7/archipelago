@@ -26,6 +26,8 @@
 #include "archi/exec/i/operation.fun.h"
 #include "archi/exec/i/tag.def.h"
 #include "archi_base/pointer.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 #include "archi_base/util/size.def.h"
 
 #include <stdlib.h> // for malloc(), free()
@@ -33,26 +35,24 @@
 
 void
 archi_dexgraph_operation_call(
-        archi_dexgraph_operation_t operation,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_dexgraph_operation_t operation)
 {
     if (operation.function != NULL)
     {
-        ARCHI_ERROR_UNSET();
-        /****************************************************/
-        operation.function(operation.data, ARCHI_ERROR_PARAM);
-        /****************************************************/
+        /*********************************/
+        operation.function(operation.data);
+        /*********************************/
     }
     else
     {
         if (!archi_pointer_attr_compatible(operation.data.attr,
-                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OPERATION_SEQ), NULL))
+                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OPERATION_SEQ)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "operation data is not an operation sequence");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "operation data is not an operation sequence");
             return;
         }
 
-        archi_dexgraph_operation_seq_call(operation.data.cptr, ARCHI_ERROR_PARAM);
+        archi_dexgraph_operation_seq_call(operation.data.cptr);
     }
 }
 
@@ -98,35 +98,28 @@ archi_dexgraph_operation_seq_elt(
 
 void
 archi_dexgraph_operation_seq_call(
-        const archi_dexgraph_operation_seq_t *sequence,
-        ARCHI_ERROR_PARAM_DECL)
+        const archi_dexgraph_operation_seq_t *sequence)
 {
     if (sequence == NULL)
-    {
-        ARCHI_ERROR_RESET();
         return;
-    }
 
-    archi_error_t error;
-    ARCHI_ERROR_VAR_RESET(&error);
+    ARCHI_ERROR_RESET();
 
     for (size_t op_index = 0; op_index < sequence->length; op_index++)
     {
-        archi_dexgraph_operation_call(sequence->operation[op_index], &error);
+        archi_dexgraph_operation_call(sequence->operation[op_index]);
 
-        if (error.code != 0)
+        if (archi_error()->code != 0)
         {
             if (sequence->name != NULL)
-                ARCHI_ERROR_VAR_MODIFY(&error, error.code, "DEG op.seq. \"%s\" operation #%zu -> %s",
-                        sequence->name, op_index, error.message);
+                ARCHI_ERROR_MESSAGE("DEG op.seq. \"%s\" operation #%zu -> %s",
+                        sequence->name, op_index, archi_error()->message);
             else
-                ARCHI_ERROR_VAR_MODIFY(&error, error.code, "DEG op.seq. operation #%zu -> %s",
-                        op_index, error.message);
+                ARCHI_ERROR_MESSAGE("DEG op.seq. operation #%zu -> %s",
+                        op_index, archi_error()->message);
 
             break;
         }
     }
-
-    ARCHI_ERROR_ASSIGN(error);
 }
 

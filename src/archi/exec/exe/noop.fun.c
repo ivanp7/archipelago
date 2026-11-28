@@ -28,7 +28,5 @@
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__noop)
 {
     (void) data;
-
-    ARCHI_ERROR_RESET();
 }
 

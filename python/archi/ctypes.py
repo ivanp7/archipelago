@@ -343,6 +343,13 @@ archi_kvlist_t._fields_ = \
          ('key', c.c_char_p),
          ('value', archi_pointer_t)]
 
+
+class archi_span_t(c.Structure):
+    """Object span (address and size).
+    """
+    _fields_ = [('addr', c.c_void_p),
+                ('size', c.c_size_t)]
+
 ##############################################################################
 # Contexts
 ##############################################################################
@@ -813,11 +820,7 @@ ARCHI_POINTER_DATA_TAG__TIMER = 0xC8
 # Types used in input files
 ##############################################################################
 
-class archi_file_ptr_support_header_t(c.Structure):
-    """Header of a memory-mapped file.
-    """
-    _fields_ = [('addr', c.c_void_p),
-                ('size', c.c_size_t)]
+archi_file_ptr_support_header_t = archi_span_t
 
 
 class archi_app_input_file_header_t(c.Structure):

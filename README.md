@@ -210,20 +210,16 @@ Key-value lists can be stored in memory-mapped input files as-is.
 
 The system uses a dedicated error structure to provide detailed diagnostic information:
 
-- **Error Code**: An integer where 0 indicates success.
-    Negative values are reserved for the core application and standard plugins;
-    positive values are used for user-defined errors.
+- **Error Code**: An integer. Zero indicates absence of error,
+    non-zero values correspond to different kinds of errors.
+- **Error Code Name**: A C-string containing the name of an error code constant.
+    Errors with the same error codes but different code names correspond to different kinds of errors.
 - **Error Message**: A human-readable C-string describing the failure.
-- **Location**: The source file name, function name, and line number where the error was triggered.
+- **Location**: The function name, source file name, and line number where the error was triggered.
 
-To avoid the pitfalls of global state (like `errno`), Archipelago propagates errors
-via a specific output parameter in supporting functions.
-
-The error object should be initialized to the "unspecified error" code before being passed to a function.
-The function is then responsible for updating that object to either "success" or a specific error code.
-A set of helper macros is provided to simplify this process.
-
-If an error with non-zero error code gets returned to the application, it is printed to the log.
+Errors are thread-local.
+Functions are required to set the error only in the case of failure.
+They may reset the error before calling a callback, in order to be able to check it's status.
 
 ## Built-In Modules
 
@@ -639,7 +635,6 @@ TODO
 The project directory structure mirrors the system architecture,
 with source and header files organized into the following directories:
 
-* `archi_log`: The logging subsystem implementation.
 * `archi_base`: The library base and utilities.
 * `archi`: Implementation of library/plugin modules.
 * `archi_app`: The Archipelago application implementation.

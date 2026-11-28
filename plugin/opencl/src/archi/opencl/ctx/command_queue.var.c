@@ -24,7 +24,7 @@
  */
 
 #include "archi/opencl/ctx/command_queue.var.h"
-#include "archi/opencl/i/string.fun.h"
+#include "archi/opencl/i/error.fun.h"
 #include "archi/opencl/i/tag.def.h"
 #include "archi/context/i/interface.def.h"
 #include "archi_base/rcpointer.fun.h"
@@ -32,11 +32,11 @@
 #include "archi_base/pointer.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
 
 #include <CL/cl.h>
 
 #include <stdlib.h> // for malloc(), free()
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__opencl_command_queue {
@@ -65,53 +65,46 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_command_queue)
         archi_plist_param_t parsed[] = {
             {.name = "context",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_CONTEXT)}},
-                .assign = {archi_plist_assign__rcpointer, &opencl_context, sizeof(opencl_context), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(opencl_context), NULL}},
             {.name = "device_id",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_DEVICE_ID)}},
-                .assign = {archi_plist_assign__dptr, &device_id, sizeof(device_id), NULL}},
+                .assign = {archi_plist_assign__dptr, ARCHI_SPAN(device_id), NULL}},
             {.name = "out_of_order_exec",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &out_of_order_exec, sizeof(out_of_order_exec), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(out_of_order_exec), NULL}},
             {.name = "profiling",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
-                .assign = {archi_plist_assign__bool, &profiling, sizeof(profiling), NULL}},
+                .assign = {archi_plist_assign__bool, ARCHI_SPAN(profiling), NULL}},
 #if defined(cl_khr_priority_hints)
             {.name = "priority_hint",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, cl_queue_priority_khr)}},
-                .assign = {archi_plist_assign__value, &priority_hint, sizeof(priority_hint), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(priority_hint), NULL}},
 #endif
 #if defined(cl_khr_throttle_hints)
             {.name = "throttle_hint",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, cl_queue_throttle_khr)}},
-                .assign = {archi_plist_assign__value, &throttle_hint, sizeof(throttle_hint), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(throttle_hint), NULL}},
 #endif
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     if (opencl_context.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL context is not specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL context is not specified");
         return NULL;
     }
     else if (device_id == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "OpenCL device ID is not specified");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "OpenCL device ID is not specified");
         return NULL;
     }
 
     // Construct the context
-    struct archi_context_data__opencl_command_queue *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__opencl_command_queue){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__opencl_command_queue){
         .command_queue = {
             .attr = ARCHI_POINTEE_MEM__DATA_GENERIC |
                 archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__OPENCL_COMMAND_QUEUE),
@@ -119,7 +112,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_command_queue)
         .device_id = device_id,
     };
 
-    if (!archi_rcpointer_claim(&opencl_context, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&opencl_context))
     {
         free(context_data);
         return NULL;
@@ -136,8 +129,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_command_queue)
             archi_rcpointer_abandon(context_data->ref_context);
             free(context_data);
 
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't obtain platform ID of the devices: error %i (%s)",
-                    ret, archi_opencl_string_error(ret));
+            ARCHI_ERROR_SET__OPENCL(ret, "couldn't obtain platform ID of the devices");
             return NULL;
         }
     }
@@ -163,20 +155,17 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_command_queue)
         archi_rcpointer_abandon(context_data->ref_context);
         free(context_data);
 
-        ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create an OpenCL command queue: error %i (%s)",
-                ret, archi_opencl_string_error(ret));
+        ARCHI_ERROR_SET__OPENCL(ret, "couldn't create an OpenCL command queue");
         return NULL;
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 }
 
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_command_queue)
 {
-    struct archi_context_data__opencl_command_queue *context_data =
-        (struct archi_context_data__opencl_command_queue*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_command_queue);
 
     clReleaseCommandQueue(context_data->command_queue.ptr);
     archi_rcpointer_abandon(context_data->ref_context);
@@ -186,34 +175,20 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__opencl_command_queue)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_command_queue)
 {
-    (void) params;
+    ARCHI_CONTEXT_ASSERT__NO_CALLS();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__opencl_command_queue);
 
-    if (call)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "no calls are supported");
-        return;
-    }
-
-    struct archi_context_data__opencl_command_queue *context_data =
-        (struct archi_context_data__opencl_command_queue*)context;
-
-    if (ARCHI_STRING_COMPARE("context", ==, slot.name))
+    if (!strcmp(slot.name, "context"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         ARCHI_CONTEXT_YIELD(context_data->ref_context);
     }
-    else if (ARCHI_STRING_COMPARE("platform_id", ==, slot.name))
+    else if (!strcmp(slot.name, "platform_id"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_rcpointer_t value = {
             .ptr = context_data->platform_id,
@@ -223,13 +198,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_command_queue)
 
         ARCHI_CONTEXT_YIELD(value);
     }
-    else if (ARCHI_STRING_COMPARE("device_id", ==, slot.name))
+    else if (!strcmp(slot.name, "device_id"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
         archi_rcpointer_t value = {
             .ptr = context_data->device_id,
@@ -240,7 +212,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__opencl_command_queue)
         ARCHI_CONTEXT_YIELD(value);
     }
     else
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

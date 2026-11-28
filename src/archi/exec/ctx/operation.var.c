@@ -33,7 +33,8 @@
 #include "archi_base/tag.def.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
-#include "archi_base/util/string.fun.h"
+
+#include <string.h> // for strcmp()
 
 
 struct archi_context_data__dexgraph_operation_seq {
@@ -55,28 +56,21 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
         archi_plist_param_t parsed[] = {
             {.name = "name",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(0, char)}},
-                .assign = {archi_plist_assign__rcpointer, &name, sizeof(name), NULL}},
+                .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(name), NULL}},
             {.name = "length",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
-                .assign = {archi_plist_assign__value, &sequence_length, sizeof(sequence_length), NULL}},
+                .assign = {archi_plist_assign__value, ARCHI_SPAN(sequence_length), NULL}},
             {0},
         };
 
-        if (!archi_plist_parse(&params->n, true, parsed, false, ARCHI_ERROR_PARAM))
+        if (!archi_plist_parse(&params->n, true, parsed, false))
             return NULL;
     }
 
     ARCHI_POINTER_NULLIFY_EMPTY(name);
 
     // Construct the context
-    struct archi_context_data__dexgraph_operation_seq *context_data = malloc(sizeof(*context_data));
-    if (context_data == NULL)
-    {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate context data");
-        return NULL;
-    }
-
-    *context_data = (struct archi_context_data__dexgraph_operation_seq){
+    ARCHI_CONTEXT_DATA_ALLOC(struct archi_context_data__dexgraph_operation_seq){
         .sequence = {
             .ptr = archi_dexgraph_operation_seq_alloc(sequence_length),
             .attr = ARCHI_POINTEE_MEM__DATA_WRITABLE |
@@ -86,7 +80,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
 
     if (context_data->sequence.ptr == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate DEG operation sequence (length = %zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate DEG operation sequence (length = %zu)",
                 sequence_length);
         goto failure;
     }
@@ -97,7 +91,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
         context_data->ref_function = malloc(sizeof(*context_data->ref_function) * sequence_length);
         if (context_data->ref_function == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of references to operation functions (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of references to operation functions (length = %zu)",
                     sequence_length);
             goto failure;
         }
@@ -105,7 +99,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
         context_data->ref_data = malloc(sizeof(*context_data->ref_data) * sequence_length);
         if (context_data->ref_data == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of references to data of operation functions (length = %zu)",
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of references to data of operation functions (length = %zu)",
                     sequence_length);
             goto failure;
         }
@@ -117,7 +111,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
         }
     }
 
-    if (!archi_rcpointer_claim(&name, ARCHI_ERROR_PARAM))
+    if (!archi_rcpointer_claim(&name))
         goto failure;
 
     context_data->ref_name = name;
@@ -127,7 +121,6 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__dexgraph_operation_seq)
 
     sequence->name = context_data->ref_name.cptr;
 
-    ARCHI_ERROR_RESET();
     return (archi_rcpointer_t*)context_data;
 
 failure:
@@ -145,8 +138,7 @@ failure:
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dexgraph_operation_seq)
 {
-    struct archi_context_data__dexgraph_operation_seq *context_data =
-        (struct archi_context_data__dexgraph_operation_seq*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_operation_seq);
 
     archi_dexgraph_operation_seq_t *sequence = context_data->sequence.ptr;
 
@@ -168,30 +160,23 @@ ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__dexgraph_operation_seq)
 static
 ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dexgraph_operation_seq)
 {
-    struct archi_context_data__dexgraph_operation_seq *context_data =
-        (struct archi_context_data__dexgraph_operation_seq*)context;
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_operation_seq);
 
     archi_dexgraph_operation_seq_t *sequence = context_data->sequence.ptr;
 
     if (!call)
     {
-        if (ARCHI_STRING_COMPARE("name", ==, slot.name))
+        if (!strcmp(slot.name, "name"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             ARCHI_CONTEXT_YIELD(context_data->ref_name);
         }
-        else if (ARCHI_STRING_COMPARE("length", ==, slot.name))
+        else if (!strcmp(slot.name, "length"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
             size_t sequence_length = sequence->length;
 
@@ -203,170 +188,118 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__dexgraph_operation_seq)
 
             ARCHI_CONTEXT_YIELD(value);
         }
-        else if (ARCHI_STRING_COMPARE("function", ==, slot.name))
+        else if (!strcmp(slot.name, "function"))
         {
             if (slot.num_indices != 1)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
             archi_context_slot_index_t index = slot.index[0];
             if ((index < 0) || ((size_t)index >= sequence->length))
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "index %lli is out of bounds [0; %zu)",
-                        index, sequence->length);
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", sequence->length);
 
             ARCHI_CONTEXT_YIELD(context_data->ref_function[index]);
         }
-        else if (ARCHI_STRING_COMPARE("data", ==, slot.name))
+        else if (!strcmp(slot.name, "data"))
         {
             if (slot.num_indices != 1)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
             archi_context_slot_index_t index = slot.index[0];
             if ((index < 0) || ((size_t)index >= sequence->length))
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "index %lli is out of bounds [0; %zu)",
-                        index, sequence->length);
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", sequence->length);
 
             ARCHI_CONTEXT_YIELD(context_data->ref_data[index]);
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
     else
     {
-        if (ARCHI_STRING_COMPARE("execute", ==, slot.name))
+        if (!strcmp(slot.name, "execute"))
         {
             if (slot.num_indices != 0)
-            {
-                ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-                return;
-            }
-            else if (params != NULL)
-            {
-                ARCHI_ERROR_SET(ARCHI__EKEY, "call doesn't accept parameters");
-                return;
-            }
+                ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
+
+            ARCHI_CONTEXT_ASSERT__CALL_NO_PARAMS();
 
             // Execute the operation sequence
-            archi_dexgraph_operation_seq_call(sequence, ARCHI_ERROR_PARAM);
+            archi_dexgraph_operation_seq_call(sequence);
         }
         else
-            ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
+            ARCHI_CONTEXT_ERROR__SLOT_NAME();
     }
 }
 
 static
 ARCHI_CONTEXT_SET_FUNC(archi_context_set__dexgraph_operation_seq)
 {
-    if (unset)
-    {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "slot unsetting is not supported");
-        return;
-    }
-
-    struct archi_context_data__dexgraph_operation_seq *context_data =
-        (struct archi_context_data__dexgraph_operation_seq*)context;
+    ARCHI_CONTEXT_ASSERT__NO_UNSET();
+    ARCHI_CONTEXT_DATA_TYPE(struct archi_context_data__dexgraph_operation_seq);
 
     archi_dexgraph_operation_seq_t *sequence = context_data->sequence.ptr;
 
-    if (ARCHI_STRING_COMPARE("name", ==, slot.name))
+    if (!strcmp(slot.name, "name"))
     {
         if (slot.num_indices != 0)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 0");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(0, char), NULL))
+                    ARCHI_POINTER_ATTR__PDATA(0, char)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a string");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a string");
             return;
         }
 
         ARCHI_POINTER_NULLIFY_EMPTY(value);
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_name, ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_name))
             return;
 
         sequence->name = value.cptr;
         context_data->ref_name = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("function", ==, slot.name))
+    else if (!strcmp(slot.name, "function"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_OPERATION), NULL))
+                    archi_pointer_attr__func(ARCHI_POINTER_FUNC_TAG__DEXGRAPH_OPERATION)))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not a DEG operation function");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a DEG operation function");
             return;
         }
 
         archi_context_slot_index_t index = slot.index[0];
         if ((index < 0) || ((size_t)index >= sequence->length))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index %lli is out of bounds [0; %zu)",
-                    index, sequence->length);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", sequence->length);
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_function[index], ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_function[index]))
             return;
 
         sequence->operation[index].function = (archi_dexgraph_operation_func_t)value.fptr;
         context_data->ref_function[index] = value;
-
-        ARCHI_ERROR_RESET();
     }
-    else if (ARCHI_STRING_COMPARE("data", ==, slot.name))
+    else if (!strcmp(slot.name, "data"))
     {
         if (slot.num_indices != 1)
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "number of slot indices isn't 1");
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
         else if (ARCHI_POINTER_TO_FUNCTION(value.attr))
         {
-            ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "assigned value is not data");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not data");
             return;
         }
 
         archi_context_slot_index_t index = slot.index[0];
         if ((index < 0) || ((size_t)index >= sequence->length))
-        {
-            ARCHI_ERROR_SET(ARCHI__EINDEX, "index %lli is out of bounds [0; %zu)",
-                    index, sequence->length);
-            return;
-        }
+            ARCHI_CONTEXT_ERROR__SLOT_INDEX(0, "[%s; %zu)", "0", sequence->length);
 
-        if (!archi_rcpointer_replace(&value, context_data->ref_data[index], ARCHI_ERROR_PARAM))
+        if (!archi_rcpointer_replace(&value, context_data->ref_data[index]))
             return;
 
         sequence->operation[index].data = value.p;
         context_data->ref_data[index] = value;
-
-        ARCHI_ERROR_RESET();
     }
     else
-    {
-        ARCHI_ERROR_SET(ARCHI__EKEY, "unknown slot '%s' encountered", slot.name);
-        return;
-    }
+        ARCHI_CONTEXT_ERROR__SLOT_NAME();
 }
 
 const archi_context_interface_t

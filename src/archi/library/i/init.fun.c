@@ -26,6 +26,7 @@
 #include "archi/library/i/init.fun.h"
 #include "archi/library/i/library.fun.h"
 #include "archi_base/manager.var.h"
+#include "archi_base/error.fun.h"
 
 #include <stddef.h> // for NULL
 
@@ -45,7 +46,12 @@ archi_library_initialize_manager_ptr(
     union { // type punning valid on POSIX systems
         archi_manager_ptr_init_func_t init_fn;
         void *symbol;
-    } library = {.symbol = archi_library_get_symbol(handle, init_spec.init_fn_symbol)};
+    } library;
+    {
+        archi_error_t error = *archi_error();
+        library.symbol = archi_library_get_symbol(handle, init_spec.init_fn_symbol);
+        *archi_error() = error;
+    }
 
     if (library.symbol == NULL)
         return false;

@@ -24,6 +24,8 @@
  */
 
 #include "archi/memory/mem/heap.var.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #include <stdlib.h> // for aligned_alloc(), free()
 
@@ -36,12 +38,12 @@ ARCHI_MEMORY_ALLOC_FUNC(archi_memory_alloc__heap)
     void *allocation = aligned_alloc(alignment, num_bytes);
     if (allocation == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate memory on heap (%zu bytes, alignment = %#zx)",
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY,
+                "couldn't allocate memory on heap (%zu bytes, alignment = %#zx)",
                 num_bytes, alignment);
         return (archi_memory_alloc_info_t){0};
     }
 
-    ARCHI_ERROR_RESET();
     return (archi_memory_alloc_info_t){.allocation = {.ptr = allocation, .writable = true}};
 }
 
@@ -57,7 +59,6 @@ ARCHI_MEMORY_MAP_FUNC(archi_memory_map__heap)
     (void) num_bytes;
     (void) map_data;
 
-    ARCHI_ERROR_RESET();
     return (archi_memory_map_info_t){.mapping = {
         .ptr = (char*)alloc_info.allocation.ptr + offset,
         .writable = true,

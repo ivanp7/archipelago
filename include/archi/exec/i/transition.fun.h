@@ -28,7 +28,6 @@
 #define _ARCHI_EXEC_I_TRANSITION_FUN_H_
 
 #include "archi/exec/i/transition.typ.h"
-#include "archi_base/error.typ.h"
 
 
 /**
@@ -42,8 +41,7 @@
  */
 const struct archi_dexgraph_node*
 archi_dexgraph_transition_target(
-        archi_dexgraph_transition_t transition, ///< [in] Transition.
-        ARCHI_ERROR_PARAM_DECL ///< [out] Error.
+        archi_dexgraph_transition_t transition ///< [in] Transition.
 );
 
 #endif // _ARCHI_EXEC_I_TRANSITION_FUN_H_

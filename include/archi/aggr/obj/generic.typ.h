@@ -29,7 +29,6 @@
 
 #include "archi_base/pointer.typ.h"
 #include "archi_base/pointer.def.h"
-#include "archi_base/error.typ.h"
 #include "archi_base/util/size.typ.h"
 #include "archi_base/util/size.def.h"
 

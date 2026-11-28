@@ -24,6 +24,8 @@
  */
 
 #include "archi/thread/i/thread_group.fun.h"
+#include "archi_base/error.fun.h"
+#include "archi_base/error.def.h"
 
 #ifdef __STDC_NO_ATOMICS__
 #  error Atomics are required, but not supported by the compiler.
@@ -230,8 +232,7 @@ archi_thread(
 
 archi_thread_group_t
 archi_thread_group_create(
-        archi_thread_group_start_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_thread_group_start_params_t params)
 {
     size_t thread_idx = 0;
 
@@ -239,7 +240,7 @@ archi_thread_group_create(
     archi_thread_group_t thread_group = malloc(sizeof(*thread_group));
     if (thread_group == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate thread group context");
+        ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate thread group context");
         goto failure;
     }
 
@@ -257,9 +258,9 @@ archi_thread_group_create(
         if (res != thrd_success)
         {
             if (res == thrd_nomem)
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't initialize condition variable");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't initialize condition variable");
             else
-                ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize condition variable");
+                ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize condition variable");
 
             goto failure;
         }
@@ -267,7 +268,7 @@ archi_thread_group_create(
         res = mtx_init(&thread_group->ping.mtx, mtx_plain);
         if (res != thrd_success)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize mutex");
+            ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize mutex");
 
             cnd_destroy(&thread_group->ping.cnd);
             goto failure;
@@ -277,9 +278,9 @@ archi_thread_group_create(
         if (res != thrd_success)
         {
             if (res == thrd_nomem)
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't initialize condition variable");
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't initialize condition variable");
             else
-                ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize condition variable");
+                ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize condition variable");
 
             cnd_destroy(&thread_group->ping.cnd);
             mtx_destroy(&thread_group->ping.mtx);
@@ -289,7 +290,7 @@ archi_thread_group_create(
         res = mtx_init(&thread_group->pong.mtx, mtx_plain);
         if (res != thrd_success)
         {
-            ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't initialize mutex");
+            ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't initialize mutex");
 
             cnd_destroy(&thread_group->ping.cnd);
             mtx_destroy(&thread_group->ping.mtx);
@@ -301,7 +302,7 @@ archi_thread_group_create(
         thread_group->threads = malloc(sizeof(*thread_group->threads) * params.num_threads);
         if (thread_group->threads == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate array of threads [%zu]", params.num_threads);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate array of threads [%zu]", params.num_threads);
             goto failure;
         }
     }
@@ -311,7 +312,7 @@ archi_thread_group_create(
         struct archi_thread_arg *thread_arg = malloc(sizeof(*thread_arg));
         if (thread_arg == NULL)
         {
-            ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't allocate thread #%zu entry function argument", thread_idx);
+            ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't allocate thread #%zu entry function argument", thread_idx);
             goto failure;
         }
 
@@ -321,16 +322,15 @@ archi_thread_group_create(
         if (res != thrd_success)
         {
             if (res == thrd_nomem)
-                ARCHI_ERROR_SET(ARCHI__EMEMORY, "couldn't create thread #%zu", thread_idx);
+                ARCHI_ERROR_SET_CONST(ARCHI__EMEMORY, "couldn't create thread #%zu", thread_idx);
             else
-                ARCHI_ERROR_SET(ARCHI__ESYSTEM, "couldn't create thread #%zu", thread_idx);
+                ARCHI_ERROR_SET_CONST(ARCHI__ESYSTEM, "couldn't create thread #%zu", thread_idx);
 
             free(thread_arg);
             goto failure;
         }
     }
 
-    ARCHI_ERROR_RESET();
     return thread_group;
 
 failure:
@@ -397,40 +397,33 @@ archi_thread_group_dispatch(
         archi_thread_group_work_t work,
         archi_thread_group_callback_t callback,
 
-        archi_thread_group_dispatch_params_t params,
-        ARCHI_ERROR_PARAM_DECL)
+        archi_thread_group_dispatch_params_t params)
 {
     if (thread_group == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "thread group context is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "thread group context is NULL");
         return false;
     }
     else if (work.function == NULL)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "thread group work function is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "thread group work function is NULL");
         return false;
     }
     else if (params.offset + params.size < params.offset)
     {
-        ARCHI_ERROR_SET(ARCHI__ECONSTRAINT, "thread group work offset+size overflows size_t");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "thread group work offset+size overflows size_t");
         return false;
     }
 
     // Check if there is nothing to do
     if (params.size == 0)
-    {
-        ARCHI_ERROR_RESET();
         return true;
-    }
 
     if (thread_group->num_threads > 0)
     {
         // Fail if slave threads are busy
         if (atomic_flag_test_and_set_explicit(&thread_group->busy, memory_order_relaxed))
-        {
-            ARCHI_ERROR_RESET();
             return false;
-        }
 
         {
             MTX_LOCK(thread_group->ping.mtx);
@@ -474,7 +467,6 @@ archi_thread_group_dispatch(
             callback.function(callback.data, params.offset, params.size, 0);
     }
 
-    ARCHI_ERROR_RESET();
     return true;
 }
 
