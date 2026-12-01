@@ -25,7 +25,7 @@
 
 // Contexts & registry
 #include "archi_app/registry.def.h"
-#include "archi_app/registry.var.h"
+#include "archi_app/registry.typ.h"
 #include "archi/context/i/interface.fun.h"
 #include "archi/context/i/registry.fun.h"
 #include "archi/context/i/tag.def.h"
@@ -43,6 +43,7 @@
 
 // Shared libraries
 #include "archi/library/ctx/library.var.h"
+#include "archi/library/i/library.fun.h"
 
 // Signal management
 #include "archi_app/manager/signal.fun.h"
@@ -112,6 +113,7 @@ struct {
 
     struct {
         archi_context_t registry;    ///< The context registry.
+        archi_context_t executable;  ///< Library handle of the executable.
         archi_context_t *input_file; ///< Array of the input file contexts.
     } context; ///< Special contexts.
 
@@ -134,13 +136,16 @@ struct {
         archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__CONTEXT_INTERFACE),   \
 }
 
-#define CREATE_CONTEXT(key, plist) do {                                             \
-    ARCHI_ERROR_RESET();                                                            \
-    archi_context_registry_create(archi_process.context.registry, (key), interface, \
-            (archi_context_registry_params_t){.list = (plist)});                    \
-    archi_log__error(*archi_error());                                               \
-    if (archi_error()->code != 0)                                                   \
-        exit(EXIT_FAILURE);                                                         \
+#define CREATE_CONTEXT(where, key, plist) do {                      \
+    ARCHI_ERROR_RESET();                                            \
+    archi_context_t where_tmp = archi_context_registry_create(      \
+            archi_process.context.registry, (key), interface,       \
+            (archi_context_registry_params_t){.list = (plist)});    \
+    archi_log__error(*archi_error());                               \
+    if (archi_error()->code != 0)                                   \
+        exit(EXIT_FAILURE);                                         \
+    if ((where) != NULL)                                            \
+        *(archi_context_t*)(where) = where_tmp;                     \
 } while (0)
 
 #define INSERT_CONTEXT(key, ctx) do {                                               \
@@ -327,15 +332,15 @@ main(
             ARCHI_LOG_INFO(__func__, " * updating input file mapping contexts (current = #%zu) in the registry...", i);
 
             // Insert the previous input file context to the registry
-            INSERT_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__INPUT_FILE_PREV,
+            INSERT_CONTEXT(ARCHI_APP_REGISTRY_KEY__INPUT_FILE_PREV,
                     (i > 0) ? archi_process.context.input_file[i-1] : NULL);
 
             // Insert the current input file context to the registry
-            INSERT_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__INPUT_FILE_CURR,
+            INSERT_CONTEXT(ARCHI_APP_REGISTRY_KEY__INPUT_FILE_CURR,
                     archi_process.context.input_file[i]);
 
             // Insert the next input file context to the registry
-            INSERT_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__INPUT_FILE_NEXT,
+            INSERT_CONTEXT(ARCHI_APP_REGISTRY_KEY__INPUT_FILE_NEXT,
                     (i < archi_process.args.num_inputs - 1) ? archi_process.context.input_file[i+1] : NULL);
         }
 
@@ -457,60 +462,58 @@ exec_list(
                         length, stride, alignment);
             }
 
-            // Find the current operation function
+            // Extract the current operation function
             archi_app_registry_operation_func_t operation_fn = NULL;
             {
-                size_t op_index = 0;
-                while (archi_app_registry_operations[op_index].name != NULL)
-                {
-                    if (!strcmp(operation_list->key, /* == */
-                                archi_app_registry_operations[op_index].name))
-                    {
-                        operation_fn = archi_app_registry_operations[op_index].function;
-                        break;
-                    }
-                    op_index++;
-                }
-            }
-
-            if (operation_fn != NULL) // operation is supported
-            {
-                // Log the current operation data
-                if (archi_print_lock(ARCHI_LOG_VERBOSITY__DEBUG))
-                {
-                    archi_print_color(ARCHI_COLOR_RESET);
-
-                    ARCHI_ERROR_RESET();
-                    /**********************************************/
-                    operation_fn(NULL, operation_list->value, NULL);
-                    /**********************************************/
-                    archi_log__error(*archi_error());
-
-                    archi_print_color(ARCHI_COLOR_RESET);
-
-                    archi_print_unlock();
-
-                    if (archi_error()->code != 0)
-                        exit(EXIT_FAILURE);
-                }
-
-                // Execute the current operation
-                if (!archi_process.args.dry_run)
-                {
-                    ARCHI_ERROR_RESET();
-                    /*********************************************/
-                    operation_fn(archi_process.context.registry,
-                            operation_list->value, file_ref_count);
-                    /*********************************************/
-                    archi_log__error(*archi_error());
-
-                    if (archi_error()->code != 0)
-                        exit(EXIT_FAILURE);
-                }
-            }
-            else
-                ARCHI_LOG_WARNING(__func__, "Operation of type \"%s\" is not supported, ignoring...",
+                char func_name[128];
+                snprintf(func_name, sizeof(func_name), "archi_app_registry_op__%s",
                         operation_list->key);
+
+                operation_fn = (archi_app_registry_operation_func_t)archi_library_get_symbol(
+                        archi_context_data(archi_process.context.executable).ptr, func_name).fptr;
+            }
+
+            if (operation_fn == NULL) // operation is supported
+            {
+                ARCHI_ERROR_MESSAGE("Registry operation is not supported: %s",
+                        archi_error()->message);
+                archi_log__error(*archi_error());
+
+                exit(EXIT_FAILURE);
+            }
+
+            // Log the current operation data
+            if (archi_print_lock(ARCHI_LOG_VERBOSITY__DEBUG))
+            {
+                archi_print_color(ARCHI_COLOR_RESET);
+
+                ARCHI_ERROR_RESET();
+                /**********************************************/
+                operation_fn(NULL, operation_list->value, NULL);
+                /**********************************************/
+                archi_log__error(*archi_error());
+
+                archi_print_color(ARCHI_COLOR_RESET);
+
+                archi_print_unlock();
+
+                if (archi_error()->code != 0)
+                    exit(EXIT_FAILURE);
+            }
+
+            // Execute the current operation
+            if (!archi_process.args.dry_run)
+            {
+                ARCHI_ERROR_RESET();
+                /*********************************************/
+                operation_fn(archi_process.context.registry,
+                        operation_list->value, file_ref_count);
+                /*********************************************/
+                archi_log__error(*archi_error());
+
+                if (archi_error()->code != 0)
+                    exit(EXIT_FAILURE);
+            }
         }
         else // no-op
             ARCHI_LOG_INFO(__func__, "     * [file #%zu, list #%zu, operation #%zu (%zu)]",
@@ -620,7 +623,7 @@ create_context_registry(void)
 
     ARCHI_LOG_INFO(__func__, "Inserting the context registry into itself...");
 
-    INSERT_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__REGISTRY, archi_process.context.registry);
+    INSERT_CONTEXT(ARCHI_APP_REGISTRY_KEY__REGISTRY, archi_process.context.registry);
 }
 
 void
@@ -635,7 +638,7 @@ create_builtin_contexts(void)
         archi_rcpointer_t interface =
             INTERFACE_PTR(archi_context_interface__library);
 
-        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__EXECUTABLE, NULL);
+        CREATE_CONTEXT(&archi_process.context.executable, ARCHI_APP_REGISTRY_KEY__EXECUTABLE, NULL);
     }
     {
         ARCHI_LOG_INFO(__func__, "Creating the standard streams contexts...");
@@ -657,13 +660,13 @@ create_builtin_contexts(void)
 
         // standard streams
         stream_id = 0;
-        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDIN, params);
+        CREATE_CONTEXT(NULL, ARCHI_APP_REGISTRY_KEY__STREAM_STDIN, params);
 
         stream_id = 1;
-        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDOUT, params);
+        CREATE_CONTEXT(NULL, ARCHI_APP_REGISTRY_KEY__STREAM_STDOUT, params);
 
         stream_id = 2;
-        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__STREAM_STDERR, params);
+        CREATE_CONTEXT(NULL, ARCHI_APP_REGISTRY_KEY__STREAM_STDERR, params);
     }
 }
 
@@ -999,7 +1002,7 @@ initialize_signal_management(void)
         archi_rcpointer_t interface =
             INTERFACE_PTR(archi_context_interface__signal_handler_data__hashmap);
 
-        CREATE_CONTEXT(ARCHI_APP_REGISTRY_CONTEXT__SIGNAL_HANDLER, params);
+        CREATE_CONTEXT(NULL, ARCHI_APP_REGISTRY_KEY__SIGNAL_HANDLER, params);
     }
 
     ARCHI_LOG_INFO(__func__, "Starting the signal management thread...");

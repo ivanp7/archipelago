@@ -36,6 +36,10 @@
 /**
  * @brief Signature of a context registry operation function.
  *
+ * If `registry` is not NULL, this function performs the registry operation it implements.
+ * If `registry` is NULL, it prints the contexts of `data` in a human-readable manner
+ * into the standard error stream instead.
+ *
  * @note This function sets archi_error() in case of error.
  */
 #define ARCHI_APP_REGISTRY_OPERATION_FUNC(func_name) void func_name(        \
@@ -47,14 +51,6 @@
  * @brief Context registry operation function type.
  */
 typedef ARCHI_APP_REGISTRY_OPERATION_FUNC((*archi_app_registry_operation_func_t));
-
-/**
- * @brief Context registry operation description.
- */
-typedef struct archi_app_registry_operation {
-    const char *name; ///< Operation name.
-    archi_app_registry_operation_func_t function; ///< Operation function.
-} archi_app_registry_operation_t;
 
 /*****************************************************************************/
 
