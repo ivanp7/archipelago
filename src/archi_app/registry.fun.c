@@ -357,9 +357,9 @@ archi_print_params(
         return; }                                                                               \
     const data_type *op_data = data.ptr;
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__delete)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(delete)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__delete_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__delete,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__DELETE);
 
     if (registry == NULL)
@@ -379,9 +379,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__delete)
     archi_context_registry_delete(registry, op_data->key);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__alias)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(alias)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__alias_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__alias,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ALIAS);
 
     if (registry == NULL)
@@ -417,9 +417,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__alias)
     archi_context_registry_alias(registry, op_data->key, op_data->original_key);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_as)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(create_as)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__create_as_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__create_as,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__CREATE_AS);
 
     if (registry == NULL)
@@ -486,9 +486,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_as)
     archi_krcvlist_free(init_params.list, false);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_from)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(create_from)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__create_from_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__create_from,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__CREATE_FROM);
 
     if (registry == NULL)
@@ -556,9 +556,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_from)
     archi_krcvlist_free(init_params.list, false);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_plist)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(create_plist)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__create_plist_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__create_plist,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__CREATE_PLIST);
 
     if (registry == NULL)
@@ -630,9 +630,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_plist)
     archi_krcvlist_free(params.list, false);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_ptr)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(create_ptr)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__create_ptr_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__create_ptr,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__CREATE_PTR);
 
     if (registry == NULL)
@@ -683,9 +683,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_ptr)
             (archi_context_registry_params_t){.list = params});
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_dptr_array)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(create_dptr_array)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__create_dptr_array_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__create_dptr_array,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__CREATE_DPTR_ARRAY);
 
     if (registry == NULL)
@@ -744,9 +744,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_dptr_array)
             (archi_context_registry_params_t){.list = params});
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__invoke)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(invoke)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__invoke_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__invoke,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__INVOKE);
 
     if (registry == NULL)
@@ -797,9 +797,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__invoke)
     archi_krcvlist_free(call_params.list, false);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__unassign)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(unassign)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__unassign_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__unassign,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__UNASSIGN);
 
     if (registry == NULL)
@@ -819,9 +819,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__unassign)
     archi_context_registry_unassign(registry, op_data->key, op_data->slot);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__assign_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__assign,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ASSIGN);
 
     if (registry == NULL)
@@ -847,9 +847,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign)
             archi_rcpointer(op_data->value, ref_count));
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_slot)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__assign_slot_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__assign_slot,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ASSIGN_SLOT);
 
     if (registry == NULL)
@@ -876,9 +876,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot)
             op_data->source_key, op_data->source_slot);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot_weak)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_slot_weak)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__assign_slot_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__assign_slot,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ASSIGN_SLOT);
 
     if (registry == NULL)
@@ -905,9 +905,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot_weak)
             op_data->source_key, op_data->source_slot);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_call)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_call)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__assign_call_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__assign_call,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ASSIGN_CALL);
 
     if (registry == NULL)
@@ -965,9 +965,9 @@ ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_call)
     archi_krcvlist_free(source_call_params.list, false);
 }
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_call_weak)
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_call_weak)
 {
-    OPERATION_PREAMBLE(archi_app_registry_op_data__assign_call_t,
+    OPERATION_PREAMBLE(struct archi_app_registry_op_data__assign_call,
             ARCHI_POINTER_DATA_TAG__REGISTRY_OP_DATA__ASSIGN_CALL);
 
     if (registry == NULL)

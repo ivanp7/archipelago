@@ -20,16 +20,12 @@
 
 /**
  * @file
- * @brief Context registry constants.
+ * @brief Keys of built-in contexts in the context registry.
  */
 
 #pragma once
 #ifndef _ARCHI_APP_REGISTRY_DEF_H_
 #define _ARCHI_APP_REGISTRY_DEF_H_
-
-/*****************************************************************************/
-// Keys of built-in contexts
-/*****************************************************************************/
 
 #define ARCHI_APP_REGISTRY_KEY__REGISTRY            "archi.registry"        ///< Built-in context: the context registry itself.
 

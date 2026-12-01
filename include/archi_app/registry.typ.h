@@ -20,7 +20,7 @@
 
 /**
  * @file
- * @brief Types used to describe context registry operations in application input files.
+ * @brief Type of context registry operation functions.
  */
 
 #pragma once
@@ -28,8 +28,7 @@
 #define _ARCHI_APP_REGISTRY_TYP_H_
 
 #include "archi/context/i/handle.typ.h"
-#include "archi/context/i/slot.typ.h"
-#include "archi_base/kvlist.typ.h"
+#include "archi_base/pointer.typ.h"
 #include "archi_base/ref_count.typ.h"
 
 
@@ -51,123 +50,6 @@
  * @brief Context registry operation function type.
  */
 typedef ARCHI_APP_REGISTRY_OPERATION_FUNC((*archi_app_registry_operation_func_t));
-
-/*****************************************************************************/
-
-/**
- * @brief Parameter list description for context registry operation data.
- */
-typedef struct archi_app_registry_op_data_params {
-    const char *context_key; ///< Key of a parameter list context (dynamic parameter list).
-    const archi_kvlist_t *list; ///< Static parameter list.
-} archi_app_registry_op_data_params_t;
-
-/*****************************************************************************/
-
-/**
- * @brief Registry operation data: delete a context.
- */
-typedef struct archi_app_registry_op_data__delete {
-    const char *key; ///< Key of the deleted context.
-} archi_app_registry_op_data__delete_t;
-
-/**
- * @brief Registry operation data: create a context alias.
- */
-typedef struct archi_app_registry_op_data__alias {
-    const char *key; ///< Key of a created context alias.
-    const char *original_key; ///< Key of the original context.
-} archi_app_registry_op_data__alias_t;
-
-/**
- * @brief Registry operation data: create a context using interface of another context.
- */
-typedef struct archi_app_registry_op_data__create_as {
-    const char *key; ///< Key of the created context.
-    const char *sample_key; ///< Key of a context with the required interface.
-    archi_app_registry_op_data_params_t init_params; ///< Context initialization parameters.
-} archi_app_registry_op_data__create_as_t;
-
-/**
- * @brief Registry operation data: create a context using interface obtained from another context slot.
- */
-typedef struct archi_app_registry_op_data__create_from {
-    const char *key; ///< Key of the created context.
-    const char *source_key; ///< Key of a interface source context.
-    archi_context_slot_t source_slot; ///< Source context slot.
-    archi_app_registry_op_data_params_t init_params; ///< Context initialization parameters.
-} archi_app_registry_op_data__create_from_t;
-
-/**
- * @brief Registry operation data: create a parameter list context.
- */
-typedef struct archi_app_registry_op_data__create_plist {
-    const char *key; ///< Key of the created context.
-    archi_app_registry_op_data_params_t params; ///< List of parameters.
-} archi_app_registry_op_data__create_plist_t;
-
-/**
- * @brief Registry operation data: create a pointer context.
- */
-typedef struct archi_app_registry_op_data__create_ptr {
-    const char *key; ///< Key of the created context.
-    archi_pointer_t pointee; ///< Pointee.
-} archi_app_registry_op_data__create_ptr_t;
-
-/**
- * @brief Registry operation data: create a data pointer array context.
- */
-typedef struct archi_app_registry_op_data__create_dptr_array {
-    const char *key; ///< Key of the created context.
-    size_t length; ///< Length of the created array.
-} archi_app_registry_op_data__create_dptr_array_t;
-
-/**
- * @brief Registry operation data: invoke context call.
- */
-typedef struct archi_app_registry_op_data__invoke {
-    const char *key; ///< Key of the target context.
-    archi_context_slot_t slot; ///< Target context slot.
-    archi_app_registry_op_data_params_t call_params; ///< Context call parameters.
-} archi_app_registry_op_data__invoke_t;
-
-/**
- * @brief Registry operation data: unset context slot.
- */
-typedef struct archi_app_registry_op_data__unassign {
-    const char *key; ///< Key of the target context.
-    archi_context_slot_t slot; ///< Target context slot.
-} archi_app_registry_op_data__unassign_t;
-
-/**
- * @brief Registry operation data: set context slot to value.
- */
-typedef struct archi_app_registry_op_data__assign {
-    const char *key; ///< Key of the target context.
-    archi_context_slot_t slot; ///< Target context slot.
-    archi_pointer_t value; ///< Value to set.
-} archi_app_registry_op_data__assign_t;
-
-/**
- * @brief Registry operation data: set context slot to value of another context slot.
- */
-typedef struct archi_app_registry_op_data__assign_slot {
-    const char *key; ///< Key of the target context.
-    archi_context_slot_t slot; ///< Target context slot.
-    const char *source_key; ///< Key of the source context.
-    archi_context_slot_t source_slot; ///< Source context slot.
-} archi_app_registry_op_data__assign_slot_t;
-
-/**
- * @brief Registry operation data: set context slot to value of another context call.
- */
-typedef struct archi_app_registry_op_data__assign_call {
-    const char *key; ///< Key of the target context.
-    archi_context_slot_t slot; ///< Target context slot.
-    const char *source_key; ///< Key of the source context.
-    archi_context_slot_t source_slot; ///< Source context slot.
-    archi_app_registry_op_data_params_t source_call_params; ///< Source context call parameters.
-} archi_app_registry_op_data__assign_call_t;
 
 #endif // _ARCHI_APP_REGISTRY_TYP_H_
 

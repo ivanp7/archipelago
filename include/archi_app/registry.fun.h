@@ -28,22 +28,152 @@
 #define _ARCHI_APP_REGISTRY_FUN_H_
 
 #include "archi_app/registry.typ.h"
+#include "archi/context/i/slot.typ.h"
+#include "archi_base/kvlist.typ.h"
 
 
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__delete);               ///< Registry operation: delete a context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__alias);                ///< Registry operation: create a context alias.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_as);            ///< Registry operation: create a new context using interface of another context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_from);          ///< Registry operation: create a new context using interface obtained from a slot of another context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_plist);         ///< Registry operation: create a parameter list context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_ptr);           ///< Registry operation: create a pointer context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__create_dptr_array);    ///< Registry operation: create a data pointer array context.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__invoke);               ///< Registry operation: invoke context call.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__unassign);             ///< Registry operation: unassign a context slot.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign);               ///< Registry operation: assign a value to a context slot.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot);          ///< Registry operation: assign context slot to another context slot.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_slot_weak);     ///< Registry operation: assign context slot to another context slot (unsetting reference counter).
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_call);          ///< Registry operation: set context slot to result of another context call.
-ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__assign_call_weak);     ///< Registry operation: set context slot to result of another context call (unsetting reference counter).
+/**
+ * @brief Declare a registry operation function.
+ *
+ * `name` will be a string referring to the registry operation function
+ * in an Archipelago input file.
+ */
+#define ARCHI_APP_REGISTRY_OPERATION_FUNCTION(name) \
+    ARCHI_APP_REGISTRY_OPERATION_FUNC(archi_app_registry_op__##name)
+
+/**
+ * @brief Declare a registry operation function and define its data.
+ */
+#define ARCHI_APP_REGISTRY_OPERATION(name)          \
+    ARCHI_APP_REGISTRY_OPERATION_FUNCTION(name);    \
+    struct archi_app_registry_op_data__##name
+
+/*****************************************************************************/
+
+/**
+ * @brief Parameter list description for context registry operation data.
+ */
+typedef struct archi_app_registry_op_data_params {
+    const char *context_key; ///< Key of a parameter list context (dynamic parameter list).
+    const archi_kvlist_t *list; ///< Static parameter list.
+} archi_app_registry_op_data_params_t;
+
+/*****************************************************************************/
+
+/**
+ * @brief Registry operation: delete a context.
+ */
+ARCHI_APP_REGISTRY_OPERATION(delete) {
+    const char *key; ///< Key of the deleted context.
+};
+
+/**
+ * @brief Registry operation: create a context alias.
+ */
+ARCHI_APP_REGISTRY_OPERATION(alias) {
+    const char *key; ///< Key of a created context alias.
+    const char *original_key; ///< Key of the original context.
+};
+
+/**
+ * @brief Registry operation: create a new context using interface of another context.
+ */
+ARCHI_APP_REGISTRY_OPERATION(create_as) {
+    const char *key; ///< Key of the created context.
+    const char *sample_key; ///< Key of a context with the required interface.
+    archi_app_registry_op_data_params_t init_params; ///< Context initialization parameters.
+};
+
+/**
+ * @brief Registry operation: create a new context using interface obtained from another context slot.
+ */
+ARCHI_APP_REGISTRY_OPERATION(create_from) {
+    const char *key; ///< Key of the created context.
+    const char *source_key; ///< Key of a interface source context.
+    archi_context_slot_t source_slot; ///< Source context slot.
+    archi_app_registry_op_data_params_t init_params; ///< Context initialization parameters.
+};
+
+/**
+ * @brief Registry operation: create a new parameter list context.
+ */
+ARCHI_APP_REGISTRY_OPERATION(create_plist) {
+    const char *key; ///< Key of the created context.
+    archi_app_registry_op_data_params_t params; ///< List of parameters.
+};
+
+/**
+ * @brief Registry operation: create a new pointer context.
+ */
+ARCHI_APP_REGISTRY_OPERATION(create_ptr) {
+    const char *key; ///< Key of the created context.
+    archi_pointer_t pointee; ///< Pointee.
+};
+
+/**
+ * @brief Registry operation: create a new data pointer array context.
+ */
+ARCHI_APP_REGISTRY_OPERATION(create_dptr_array) {
+    const char *key; ///< Key of the created context.
+    size_t length; ///< Length of the created array.
+};
+
+/**
+ * @brief Registry operation: invoke context call.
+ */
+ARCHI_APP_REGISTRY_OPERATION(invoke) {
+    const char *key; ///< Key of the target context.
+    archi_context_slot_t slot; ///< Target context slot.
+    archi_app_registry_op_data_params_t call_params; ///< Context call parameters.
+};
+
+/**
+ * @brief Registry operation: unassign a context slot.
+ */
+ARCHI_APP_REGISTRY_OPERATION(unassign) {
+    const char *key; ///< Key of the target context.
+    archi_context_slot_t slot; ///< Target context slot.
+};
+
+/**
+ * @brief Registry operation: assign a value to a context slot.
+ */
+ARCHI_APP_REGISTRY_OPERATION(assign) {
+    const char *key; ///< Key of the target context.
+    archi_context_slot_t slot; ///< Target context slot.
+    archi_pointer_t value; ///< Value to set.
+};
+
+/**
+ * @brief Registry operation: assign context slot to another context slot.
+ */
+ARCHI_APP_REGISTRY_OPERATION(assign_slot) {
+    const char *key; ///< Key of the target context.
+    archi_context_slot_t slot; ///< Target context slot.
+    const char *source_key; ///< Key of the source context.
+    archi_context_slot_t source_slot; ///< Source context slot.
+};
+
+/**
+ * @brief Registry operation: assign context slot to another context slot (unsetting reference counter).
+ */
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_slot_weak);
+
+/**
+ * @brief Registry operation: assign context slot to value returned by another context call.
+ */
+ARCHI_APP_REGISTRY_OPERATION(assign_call) {
+    const char *key; ///< Key of the target context.
+    archi_context_slot_t slot; ///< Target context slot.
+    const char *source_key; ///< Key of the source context.
+    archi_context_slot_t source_slot; ///< Source context slot.
+    archi_app_registry_op_data_params_t source_call_params; ///< Source context call parameters.
+};
+
+/**
+ * @brief Registry operation: assign context slot to value returned by another context call (unsetting reference counter).
+ */
+ARCHI_APP_REGISTRY_OPERATION_FUNCTION(assign_call_weak);
 
 #endif // _ARCHI_APP_REGISTRY_FUN_H_
 
