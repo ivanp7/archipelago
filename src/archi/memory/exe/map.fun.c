@@ -51,14 +51,10 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_map_unmap_wrapper)
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "mapped memory object is NULL");
         return;
     }
-    else if (wrapper->target.function == NULL)
-    {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "target operation function is NULL");
-        return;
-    }
     else if (wrapper->ptr == NULL)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "location to write mapped memory pointer to is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "location to write mapped memory pointer to is NULL");
         return;
     }
 
@@ -72,8 +68,8 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_map_unmap_wrapper)
     // Set the mapped memory pointer
     *wrapper->ptr = archi_memory_mapping_pointer(mapping).ptr;
 
-    // Call the target operation function
-    archi_dexgraph_operation_call(wrapper->target);
+    // Call the operation
+    archi_dexgraph_operation_call(wrapper->operation);
 
     // Unset the mapped memory pointer
     *wrapper->ptr = NULL;

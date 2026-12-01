@@ -41,7 +41,7 @@ typedef struct archi_dexgraph_op_data__memory_map_unmap_wrapper {
     size_t map_offset; ///< Offset of mapped region in data elements.
     size_t map_length; ///< Number of mapped data elements.
 
-    archi_dexgraph_operation_t target; ///< Wrapped operation function.
+    archi_dexgraph_operation_t operation; ///< Wrapped DEG operation.
 
     void **ptr; ///< Location to write pointer to mapped memory pointer to.
 } archi_dexgraph_op_data__memory_map_unmap_wrapper_t;

@@ -56,7 +56,7 @@ MEMBERS_dexgraph_op_data__memory_map_unmap_wrapper[] = {
     ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_data, 1, PTYPE_pointer),
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_offset, 1, VTYPE_size),
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_length, 1, VTYPE_size),
-    ARCHI_AGGR_MEMBER__AGGREGATE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, target, 1,
+    ARCHI_AGGR_MEMBER__AGGREGATE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, operation, 1,
             archi_aggr_type__dexgraph_operation.top_level),
     ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, ptr, 1, PTYPE_ptr_to_ptr),
 };
