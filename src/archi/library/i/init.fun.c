@@ -43,21 +43,18 @@ archi_library_initialize_manager_ptr(
     else if (init_spec.get_fn == NULL)
         return false;
 
-    union { // type punning valid on POSIX systems
-        archi_manager_ptr_init_func_t init_fn;
-        void *symbol;
-    } library;
+    archi_ptr_t library;
     {
         archi_error_t error = *archi_error();
-        library.symbol = archi_library_get_symbol(handle, init_spec.init_fn_symbol);
+        library = archi_library_get_symbol(handle, init_spec.init_fn_symbol);
         *archi_error() = error;
     }
 
-    if (library.symbol == NULL)
+    if (library.fptr == NULL)
         return false;
 
     void *manager = init_spec.get_fn();
-    library.init_fn(manager);
+    ((archi_manager_ptr_init_func_t)library.fptr)(manager);
 
     return true;
 }

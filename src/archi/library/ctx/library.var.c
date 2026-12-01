@@ -196,7 +196,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__library)
     ARCHI_ERROR_RESET();
 
     archi_rcpointer_t symbol = {
-        .ptr = archi_library_get_symbol(context->ptr, symbol_name),
+        .u = archi_library_get_symbol(context->ptr, symbol_name),
         .attr = symbol_attr,
         .ref_count = ARCHI_CONTEXT_REF_COUNT,
     };

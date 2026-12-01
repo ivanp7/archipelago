@@ -29,6 +29,7 @@
 
 #include "archi/library/i/handle.typ.h"
 #include "archi/library/i/library.typ.h"
+#include "archi_base/pointer.typ.h"
 
 
 /**
@@ -63,7 +64,7 @@ archi_library_unload(
  *
  * @return Pointer to the specified symbol.
  */
-void*
+archi_ptr_t
 archi_library_get_symbol(
         archi_library_handle_t library, ///< [in] Handle of the library.
         const char *symbol ///< [in] Symbol name.

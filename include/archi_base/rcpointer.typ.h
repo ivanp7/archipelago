@@ -44,9 +44,8 @@ typedef struct archi_rcpointer {
         archi_pointer_t p; ///< Managed pointer.
         struct {
             union {
-                archi_data_t ptr;      ///< Pointer to writable data.
-                archi_rodata_t cptr;   ///< Pointer to read-only data.
-                archi_function_t fptr; ///< Pointer to function.
+                union ARCHI_PTR_UNION_DEF; ///< Union of pointer types (anonymous).
+                archi_ptr_t u; ///< Union of pointer types.
             };
             archi_pointer_attr_t attr; ///< Pointer attributes.
         };

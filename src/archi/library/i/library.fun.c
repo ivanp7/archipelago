@@ -79,7 +79,7 @@ archi_library_unload(
     return true;
 }
 
-void*
+archi_ptr_t
 archi_library_get_symbol(
         archi_library_handle_t library,
         const char *symbol)
@@ -87,12 +87,12 @@ archi_library_get_symbol(
     if (library == NULL)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "shared library handle is NULL");
-        return NULL;
+        return (archi_ptr_t){0};
     }
     else if (symbol == NULL)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "symbol name is NULL");
-        return NULL;
+        return (archi_ptr_t){0};
     }
 
     // Clear the last error if there was one
@@ -108,6 +108,6 @@ archi_library_get_symbol(
         ARCHI_ERROR_SET_CONST(ARCHI__ELIBRARY, "couldn't obtain address of symbol '%s': %s",
                 symbol, error);
 
-    return addr;
+    return (archi_ptr_t){addr};
 }
 

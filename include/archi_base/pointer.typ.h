@@ -87,28 +87,38 @@ typedef void (*archi_function_t)(void);
 typedef uint64_t archi_pointer_attr_t;
 
 /**
+ * @def ARCHI_PTR_UNION_DEF
+ * @brief Definition of the union of data and function pointer types.
+ */
+#define ARCHI_PTR_UNION_DEF {                               \
+    archi_data_t ptr;      /* Pointer to writable data. */  \
+    archi_rodata_t cptr;   /* Pointer to read-only data. */ \
+    archi_function_t fptr; /* Pointer to function. */       \
+}
+
+/**
+ * @union archi_ptr_t
+ * @brief Union of data and function pointer types.
+ */
+typedef union archi_ptr ARCHI_PTR_UNION_DEF archi_ptr_t;
+
+/**
  * @struct archi_pointer_t
  * @brief Generic wrapper for data/function pointers with attributes.
  *
- * This structure can hold either:
- *   - `ptr` : a generic pointer to writable data;
- *   - `cptr`: a generic pointer to read-only data;
- *   - `fptr`: a generic pointer to a function.
+ * `attr` contains pointer attributes allowing to extract information about the pointee.
  *
- * The used field depends on the pointer type stored in the attributes:
+ * The active union field is determined by the "memory kind" attribute:
  *   * `fptr` is used when `ARCHI_POINTEE_MEM__FUNCTION` is set;
  *   * `ptr` is used when `ARCHI_POINTEE_MEM__DATA_WRITABLE` is set;
  *   * `ptr` or `cptr` is used when `ARCHI_POINTEE_MEM__DATA_TRANSIENT` is set;
  *   * otherwise, `cptr` is used.
- *
- * `attr` contains pointer attributes allowing to extract information about the pointee.
  * @see archi_pointer_attr_t
  */
 typedef struct archi_pointer {
     union {
-        archi_data_t ptr;      ///< Pointer to writable data.
-        archi_rodata_t cptr;   ///< Pointer to read-only data.
-        archi_function_t fptr; ///< Pointer to function.
+        union ARCHI_PTR_UNION_DEF; ///< Union of pointer types (anonymous).
+        archi_ptr_t u; ///< Union of pointer types.
     };
     archi_pointer_attr_t attr; ///< Pointer attributes.
 } archi_pointer_t;
