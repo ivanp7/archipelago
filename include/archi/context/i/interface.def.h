@@ -78,9 +78,8 @@
  *
  * @note This macro is to be used within a context evaluation function.
  */
-#define ARCHI_CONTEXT_YIELD(value)          do {    \
-    if (callback.function != NULL)                  \
-        callback.function((value), callback.data);  \
+#define ARCHI_CONTEXT_YIELD(value)  do {        \
+    callback.function((value), callback.data);  \
 } while (0)
 
 /**

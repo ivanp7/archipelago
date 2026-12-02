@@ -84,6 +84,9 @@ typedef ARCHI_CONTEXT_FINAL_FUNC((*archi_context_final_func_t));
  * - `slot` is non-empty;
  * - `params` is NULL.
  *
+ * The callback passed to a context evaluation function is a wrapper around a user callback,
+ * and is never NULL.
+ *
  * Contract:
  * (1) if `call` is false, use ARCHI_CONTEXT_YIELD() exactly once, or signal error;
  * (2) if `call` is true, use ARCHI_CONTEXT_YIELD() at most once, or signal error.
@@ -95,7 +98,7 @@ typedef ARCHI_CONTEXT_FINAL_FUNC((*archi_context_final_func_t));
         archi_context_slot_t slot, /* [in] Slot designator. */                  \
         bool call, /* [in] Whether call semantics are used. */                  \
         const archi_krcvlist_t *params, /* [in] Call parameters. */             \
-        archi_context_callback_t callback) /* [in] Output callback. */
+        const archi_context_callback_t callback) /* [in] Output callback. */
 
 /**
  * @brief Context slot evaluation function type.

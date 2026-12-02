@@ -155,7 +155,8 @@ archi_context_initialize(
     if (context->data == NULL)
     {
         if (archi_error()->code == 0)
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT, "init_fn() returned zero status code on failure");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT,
+                    "init_fn() returned zero status code on failure");
         goto failure;
     }
 
@@ -184,7 +185,7 @@ archi_context_finalize(
 
 struct archi_context_callback_wrapper_data {
     archi_context_callback_t callback;
-    bool called_once;
+    int times_called;
 
     archi_refcount_t context_ref_count;
     archi_refcount_t interface_ref_count;
@@ -196,18 +197,19 @@ ARCHI_CONTEXT_CALLBACK_FUNC(archi_context_callback_wrapper)
     struct archi_context_callback_wrapper_data *wrapper_data = data.ptr;
 
     // Protect the callback from multiple calls
-    if (!wrapper_data->called_once)
-        wrapper_data->called_once = true;
+    if (wrapper_data->times_called == 0)
+        wrapper_data->times_called = 1;
     else
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "context callback has been called more than once");
-        return;
+        wrapper_data->times_called = 2;
+        return; // don't call the callback function multiple times
     }
 
     // Check the pointer for validness
     if (!archi_pointer_valid(value.p))
     {
-        ARCHI_ERROR_MESSAGE("output pointer is invalid: %s", archi_error()->message);
+        ARCHI_ERROR_MESSAGE("pointer yielded by context is invalid: %s",
+                archi_error()->message);
         return;
     }
 
@@ -277,7 +279,8 @@ archi_context_get(
         const archi_context_interface_t *interface_ptr = context->interface.cptr;
         if (interface_ptr->eval_fn == NULL)
         {
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "context interface doesn't have eval_fn()");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "context interface doesn't have eval_fn()");
             return;
         }
 
@@ -297,11 +300,15 @@ archi_context_get(
                 .data.ptr = &wrapper_data});
         /****************************************************************************/
 
-        if (!wrapper_data.called_once)
+        if (wrapper_data.times_called == 0)
         {
             if (archi_error()->code == 0)
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT, "eval_fn() didn't call callback function and returned zero status code");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT,
+                        "eval_fn() didn't call callback function and returned zero status code");
         }
+        else if (wrapper_data.times_called > 1)
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "context callback has been called by eval_fn() more than once");
     }
 }
 
@@ -359,11 +366,15 @@ archi_context_call(
             .data.ptr = &wrapper_data});
     /****************************************************************************/
 
-    if (!wrapper_data.called_once)
+    if (wrapper_data.times_called == 0)
     {
         if ((archi_error()->code == 0) && (callback.function != NULL))
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "eval_fn() didn't call callback function, but an output value was expected");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "eval_fn() didn't call callback function, but an output value was expected");
     }
+    else if (wrapper_data.times_called > 1)
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "context callback has been called by eval_fn() more than once");
 }
 
 void
@@ -529,7 +540,8 @@ archi_context_set_from_get(
     }
     else if (!ARCHI_CONTEXT_SLOT_EMPTY(src_slot) && (src_interface_ptr->eval_fn == NULL))
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source context interface doesn't have eval_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "source context interface doesn't have eval_fn()");
         return;
     }
 
@@ -570,11 +582,15 @@ archi_context_set_from_get(
                 .data.ptr = &wrapper_data});
         /****************************************************************************/
 
-        if (!wrapper_data.called_once)
+        if (wrapper_data.times_called == 0)
         {
             if (archi_error()->code == 0)
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT, "eval_fn() didn't call callback function and returned zero status code");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT,
+                        "eval_fn() didn't call callback function and returned zero status code");
         }
+        else if (wrapper_data.times_called > 1)
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                    "context callback has been called by eval_fn() more than once");
     }
 }
 
@@ -632,7 +648,8 @@ archi_context_set_from_call(
     }
     else if (src_interface_ptr->eval_fn == NULL)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source context interface doesn't have eval_fn()");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "source context interface doesn't have eval_fn()");
         return;
     }
 
@@ -663,10 +680,14 @@ archi_context_set_from_call(
             .data.ptr = &wrapper_data});
     /****************************************************************************/
 
-    if (!wrapper_data.called_once)
+    if (wrapper_data.times_called == 0)
     {
         if (archi_error()->code == 0)
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT, "eval_fn() didn't call callback function and returned zero status code");
+            ARCHI_ERROR_SET_CONST(ARCHI__ECONTRACT,
+                    "eval_fn() didn't call callback function and returned zero status code");
     }
+    else if (wrapper_data.times_called > 1)
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "context callback has been called by eval_fn() more than once");
 }
 
