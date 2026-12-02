@@ -50,7 +50,17 @@ archi_rcpointer_memcopy(
         archi_rcpointer_t source)
 {
     // Check validness of source pointer
-    if (!archi_pointer_valid(source.p))
+    if (ARCHI_POINTER_TO_FUNCTION(source.attr))
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "cannot copy a function");
+        return (archi_rcpointer_t){0};
+    }
+    else if (ARCHI_POINTER_TO_COMPLEX_DATA(source.attr))
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "cannot copy complex data: doesn't know the size");
+        return (archi_rcpointer_t){0};
+    }
+    else if (!archi_pointer_valid(source.p))
         return (archi_rcpointer_t){0};
 
     // Parse source pointer attributes
