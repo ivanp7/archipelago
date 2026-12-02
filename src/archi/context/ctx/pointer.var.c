@@ -376,40 +376,14 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             if (slot.num_indices != 1)
                 ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
-            size_t length, stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
-
             archi_context_slot_index_t offset = slot.index[0];
-            if ((offset > 0) && ((size_t)offset > length))
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "offset (%lli) exceeds data length (%zu)", offset, length);
-                return;
-            }
-            else if ((offset < 0) && (length - offset >= (ARCHI_POINTER_ATTR_MAX__DATA_SIZE + 1) / stride))
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "(offset+length)*stride (%lli*%zu+%zu) exceeds ARCHI_POINTER_ATTR_MAX__DATA_SIZE",
-                        offset, stride, length);
-                return;
-            }
 
-            archi_rcpointer_t value;
+            ARCHI_ERROR_RESET();
+            archi_rcpointer_t value = archi_rcpointer(
+                    archi_pointer_offset(context->p, offset), context->ref_count);
 
-            if (context->ptr != NULL)
-            {
-                value = (archi_rcpointer_t){
-                    .ptr = (char*)context->ptr + (ptrdiff_t)offset * (ptrdiff_t)stride,
-                    .attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                        archi_pointer_attr__pdata(length - offset, stride, alignment),
-                    .ref_count = context->ref_count,
-                };
-            }
-            else
-            {
-                value = (archi_rcpointer_t){
-                    .attr = (context->attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                        archi_pointer_attr__pdata(0, stride, alignment),
-                };
-            }
+            if (archi_error()->code != 0)
+                return;
 
             ARCHI_CONTEXT_YIELD(value);
         }

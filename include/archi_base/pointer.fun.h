@@ -29,7 +29,7 @@
 
 #include "archi_base/pointer.typ.h"
 
-#include <stddef.h> // for size_t
+#include <stddef.h> // for size_t, ptrdiff_t
 #include <stdalign.h> // for alignof()
 #include <stdbool.h>
 
@@ -200,6 +200,22 @@ archi_pointer_attr_compatible(
 bool
 archi_pointer_valid(
         archi_pointer_t p ///< [in] Pointer.
+);
+
+/**
+ * @brief Compute a pointer offset by the specified number of strides.
+ *
+ * Input pointer must refer to primitive data.
+ * Offset must not exceed the data length, but it can be negative.
+ *
+ * @note This function sets archi_error() in case of error.
+ *
+ * @return An offset pointer, or the null pointer in case of error.
+ */
+archi_pointer_t
+archi_pointer_offset(
+        archi_pointer_t p, ///< [in] Pointer.
+        ptrdiff_t offset ///< Offset in data elements.
 );
 
 #endif // _ARCHI_BASE_POINTER_FUN_H_
