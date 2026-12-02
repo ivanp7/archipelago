@@ -31,8 +31,6 @@
 #include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
 
-#include <string.h> // for memcpy(), memmove()
-
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_map_unmap_wrapper)
 {
@@ -44,11 +42,6 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_map_unmap_wrapper)
     if (wrapper == NULL)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory map/unmap wrapper data is NULL");
-        return;
-    }
-    else if (wrapper->memory == NULL)
-    {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "mapped memory object is NULL");
         return;
     }
     else if (wrapper->ptr == NULL)

@@ -45,14 +45,24 @@ archi_dexgraph_operation_call(
     }
     else
     {
-        if (!archi_pointer_attr_compatible(operation.data.attr,
+        archi_error_t error = *archi_error();
+
+        if (archi_pointer_attr_compatible(operation.data.attr,
+                    archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OPERATION)))
+        {
+            *archi_error() = error;
+            archi_dexgraph_operation_call(*(archi_dexgraph_operation_t*)operation.data.cptr);
+            return;
+        }
+        else if (archi_pointer_attr_compatible(operation.data.attr,
                     archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OPERATION_SEQ)))
         {
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "operation data is not an operation sequence");
+            *archi_error() = error;
+            archi_dexgraph_operation_seq_call(operation.data.cptr);
             return;
         }
 
-        archi_dexgraph_operation_seq_call(operation.data.cptr);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "operation type is not supported");
     }
 }
 

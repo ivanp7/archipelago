@@ -27,8 +27,8 @@
 #ifndef _ARCHI_MEMORY_EXE_TAG_DEF_H_
 #define _ARCHI_MEMORY_EXE_TAG_DEF_H_
 
-#define ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_MAP_UNMAP_WRAPPER  0x6C ///< Data type tag for archi_dexgraph_op_data__memory_map_unmap_wrapper_t.
-#define ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_COPY               0x6D ///< Data type tag for archi_dexgraph_op_data__memory_copy_t.
+#define ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_MAP_UNMAP_WRAPPER  0x438 ///< Data type tag for archi_dexgraph_op_data__memory_map_unmap_wrapper_t.
+#define ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_COPY               0x6D  ///< Data type tag for archi_dexgraph_op_data__memory_copy_t.
 
 #endif // _ARCHI_MEMORY_EXE_TAG_DEF_H_
 

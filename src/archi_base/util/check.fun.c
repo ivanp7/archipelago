@@ -53,10 +53,16 @@ ARCHI_VALUE_CHECK_FUNC(archi_value_check__attrs)
     const archi_pointer_attr_t *attr = data;
     archi_pointer_attr_t terminator = attr[0];
 
+    archi_error_t error = *archi_error();
+
     for (size_t i = 1; attr[i] != terminator; i++)
         if (archi_pointer_attr_compatible(value.attr, attr[i]))
+        {
+            *archi_error() = error;
             return true;
+        }
 
+    ARCHI_ERROR_SET_CONST(ARCHI__EATTRIBUTES, "value attributes is compatible to no samples");
     return false;
 }
 

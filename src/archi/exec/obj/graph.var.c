@@ -61,7 +61,7 @@ MEMBERS_dexgraph_operation[] = {
 
 const archi_aggr_type_t
 archi_aggr_type__dexgraph_operation = ARCHI_AGGR_TYPE(
-        archi_dexgraph_operation_t, 0,
+        archi_dexgraph_operation_t, ARCHI_POINTER_DATA_TAG__DEXGRAPH_OPERATION,
         MEMBERS_dexgraph_operation);
 
 /*****************************************************************************/
@@ -91,7 +91,7 @@ MEMBERS_dexgraph_transition[] = {
 
 const archi_aggr_type_t
 archi_aggr_type__dexgraph_transition = ARCHI_AGGR_TYPE(
-        archi_dexgraph_transition_t, 0,
+        archi_dexgraph_transition_t, ARCHI_POINTER_DATA_TAG__DEXGRAPH_TRANSITION,
         MEMBERS_dexgraph_transition);
 
 /*****************************************************************************/

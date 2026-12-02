@@ -31,7 +31,7 @@
 
 
 /**
- * @brief Operation function: wrapper for mapping and unmapping memory object.
+ * @brief Operation function: map memory, execute a DEG operation, then unmap memory.
  *
  * Function data type: archi_dexgraph_op_data__memory_map_unmap_wrapper_t.
  *

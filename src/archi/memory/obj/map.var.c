@@ -52,13 +52,13 @@ PTYPE_memory = ARCHI_AGGR_MEMBER_TYPE__POINTER_TO_CDATA(archi_memory_t,
 static
 const archi_aggr_member_t
 MEMBERS_dexgraph_op_data__memory_map_unmap_wrapper[] = {
+    ARCHI_AGGR_MEMBER__AGGREGATE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, operation, 1,
+            archi_aggr_type__dexgraph_operation.top_level),
+    ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, ptr, 1, PTYPE_ptr_to_ptr),
     ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, memory, 1, PTYPE_memory),
     ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_data, 1, PTYPE_pointer),
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_offset, 1, VTYPE_size),
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_length, 1, VTYPE_size),
-    ARCHI_AGGR_MEMBER__AGGREGATE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, operation, 1,
-            archi_aggr_type__dexgraph_operation.top_level),
-    ARCHI_AGGR_MEMBER__POINTER(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, ptr, 1, PTYPE_ptr_to_ptr),
 };
 
 const archi_aggr_type_t

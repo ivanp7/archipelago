@@ -33,17 +33,17 @@
 
 
 /**
- * @brief Operation function data: wrapper for mapping and unmapping memory object.
+ * @brief Operation function data: map memory, execute a DEG operation, then unmap memory.
  */
 typedef struct archi_dexgraph_op_data__memory_map_unmap_wrapper {
+    archi_dexgraph_operation_t operation; ///< Directed execution graph operation.
+
+    void **ptr; ///< Location to write pointer to mapped memory pointer to.
+
     archi_memory_t memory; ///< Memory object.
     archi_pointer_t map_data; ///< Interface-specific data for mapping memory.
     size_t map_offset; ///< Offset of mapped region in data elements.
     size_t map_length; ///< Number of mapped data elements.
-
-    archi_dexgraph_operation_t operation; ///< Wrapped DEG operation.
-
-    void **ptr; ///< Location to write pointer to mapped memory pointer to.
 } archi_dexgraph_op_data__memory_map_unmap_wrapper_t;
 
 #endif // _ARCHI_MEMORY_EXE_MAP_TYP_H_
