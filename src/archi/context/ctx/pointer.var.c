@@ -34,7 +34,7 @@
 #include "archi_base/util/check.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
-#include <string.h> // for strcmp(), memcpy()
+#include <string.h> // for strcmp()
 #include <stdint.h> // for uintmax_t
 
 
@@ -625,24 +625,19 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
         {
             if (slot.num_indices != 0)
                 ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
-            else if (!ARCHI_POINTER_TO_WRITABLE_DATA(context->attr))
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination memory is not writable");
-                return;
-            }
-
-            size_t length, stride, alignment;
-            archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
 
             // Parse parameters
-            archi_rcpointer_t pattern = {0};
+            archi_pointer_t pattern = {0};
             size_t offset = 0, fill_length = 0;
             bool pattern_set = false, fill_length_set = false;
             {
+                size_t stride, alignment;
+                archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment);
+
                 archi_plist_param_t parsed[] = {
                     {.name = "pattern",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__pdata(1, stride, alignment)}},
-                        .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(pattern), &pattern_set}},
+                        .assign = {archi_plist_assign__pointer, ARCHI_SPAN(pattern), &pattern_set}},
                     {.name = "offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
@@ -662,33 +657,28 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pattern pointer is not set");
                 return;
             }
-
-            if (offset > length)
+            else if (offset > PTRDIFF_MAX)
             {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
-                        offset, length);
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "destination offset is greater than PTRDIFF_MAX");
                 return;
             }
 
-            if (!fill_length_set)
-                fill_length = length;
+            // Compute offset pointers
+            ARCHI_ERROR_RESET();
+            archi_pointer_t destination = archi_pointer_offset(context->p, offset);
 
-            size_t pattern_length;
-            archi_pointer_attr_unpk__pdata(pattern.attr, &pattern_length, NULL, NULL);
-
-            if (fill_length % pattern_length != 0)
+            if (archi_error()->code != 0)
             {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "filled destination length (%zu) is not divisible by pattern length (%zu)",
-                        fill_length, pattern_length);
+                ARCHI_ERROR_MESSAGE("destination: %s", archi_error()->message);
                 return;
             }
 
-            // Fill the memory
-            size_t num_patterns = fill_length / pattern_length;
-            size_t pattern_size = pattern_length * stride;
-            for (size_t i = 0; i < num_patterns; i++)
-                memcpy((char*)context->ptr + (offset + pattern_length * i) * stride,
-                        pattern.cptr, pattern_size);
+            // fill the memory
+            if (fill_length_set && (fill_length == 0)) // explicit zero length
+                return;
+
+            archi_memfill(destination, pattern, fill_length);
         }
         else
             ARCHI_CONTEXT_ERROR__SLOT_NAME();

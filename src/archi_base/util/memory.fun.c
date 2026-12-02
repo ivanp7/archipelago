@@ -29,7 +29,7 @@
 #include "archi_base/error.fun.h"
 #include "archi_base/error.def.h"
 
-#include <string.h> // for memmove()
+#include <string.h> // for memmove(), memcpy()
 
 
 bool
@@ -110,6 +110,87 @@ archi_memmove(
 
     // Copy the memory
     memmove(destination.ptr, source.cptr, length * src_stride);
+
+    return true;
+}
+
+bool
+archi_memfill(
+        archi_pointer_t destination,
+        archi_pointer_t pattern,
+        size_t length)
+{
+    if (!archi_pointer_valid(pattern))
+    {
+        ARCHI_ERROR_MESSAGE("pattern pointer is invalid: %s",
+                archi_error()->message);
+        return false;
+    }
+    else if (!archi_pointer_valid(destination))
+    {
+        ARCHI_ERROR_MESSAGE("destination pointer is invalid: %s",
+                archi_error()->message);
+        return false;
+    }
+
+    // Unpack attributes
+    size_t pat_stride, pat_alignment;
+    if (!archi_pointer_attr_unpk__pdata(pattern.attr,
+                NULL, &pat_stride, &pat_alignment))
+    {
+        ARCHI_ERROR_MESSAGE("pattern is not primitive data: %s",
+                archi_error()->message);
+        return false;
+    }
+    else if (pattern.cptr == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "pattern is NULL");
+        return false;
+    }
+
+    size_t dest_length, dest_stride, dest_alignment;
+    if (!archi_pointer_attr_unpk__pdata(destination.attr,
+                &dest_length, &dest_stride, &dest_alignment))
+    {
+        ARCHI_ERROR_MESSAGE("destination is not primitive data: %s",
+                archi_error()->message);
+        return false;
+    }
+    else if (!ARCHI_POINTER_TO_WRITABLE_DATA(destination.attr))
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination is not writable");
+        return false;
+    }
+
+    // Check strides and alignments
+    if (pat_stride != dest_stride)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "pattern stride (%zu) is unequal to destination stride (%zu)",
+                pat_stride, dest_stride);
+        return false;
+    }
+    else if (pat_alignment != dest_alignment)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "pattern alignment requirement (%#zx) is unequal to destination alignment requirement (%#zx)",
+                pat_alignment, dest_alignment);
+        return false;
+    }
+
+    // Check lengths
+    if (length == 0)
+        length = dest_length;
+    else if (length > dest_length)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "fill length (%zu) exceeds destination length (%zu)",
+                length, dest_length);
+        return false;
+    }
+
+    // Fill the memory
+    for (size_t i = 0; i < length; i++)
+        memcpy((char*)destination.ptr + i * dest_stride, pattern.cptr, pat_stride);
 
     return true;
 }

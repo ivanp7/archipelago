@@ -20,11 +20,11 @@
 
 /**
  * @file
- * @brief DEG operation function for copying memory.
+ * @brief DEG operation functions for memory operations.
  */
 
-#include "archi/memory/exe/copy.fun.h"
-#include "archi/memory/exe/copy.typ.h"
+#include "archi/memory/exe/op.fun.h"
+#include "archi/memory/exe/op.typ.h"
 #include "archi/memory/exe/tag.def.h"
 #include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
@@ -79,5 +79,55 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_copy)
 
     // Copy the memory
     archi_memmove(destination, source, copy->length);
+}
+
+ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_fill)
+{
+    ARCHI_DEXGRAPH_OPERATION_ASSERT__DATA_ATTR(
+            archi_pointer_attr__cdata(ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_COPY));
+
+    const archi_dexgraph_op_data__memory_copy_t *copy = data.cptr;
+
+    if (copy == NULL)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory copying operation data is NULL");
+        return;
+    }
+
+    // Check validness of parameters
+    if (copy->offset_src > PTRDIFF_MAX)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "pattern offset is greater than PTRDIFF_MAX");
+        return;
+    }
+    else if (copy->offset_dest > PTRDIFF_MAX)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "destination offset is greater than PTRDIFF_MAX");
+        return;
+    }
+
+    // Compute offset pointers
+    ARCHI_ERROR_RESET();
+    archi_pointer_t destination = archi_pointer_offset(copy->destination, copy->offset_dest);
+
+    if (archi_error()->code != 0)
+    {
+        ARCHI_ERROR_MESSAGE("destination: %s", archi_error()->message);
+        return;
+    }
+
+    ARCHI_ERROR_RESET();
+    archi_pointer_t pattern = archi_pointer_offset(copy->source, copy->offset_src);
+
+    if (archi_error()->code != 0)
+    {
+        ARCHI_ERROR_MESSAGE("pattern: %s", archi_error()->message);
+        return;
+    }
+
+    // Fill the memory
+    archi_memfill(destination, pattern, copy->length);
 }
 

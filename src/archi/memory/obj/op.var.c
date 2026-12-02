@@ -23,8 +23,8 @@
  * @brief Aggregate type descriptions for data of operation functions for memory copying.
  */
 
-#include "archi/memory/obj/copy.var.h"
-#include "archi/memory/exe/copy.typ.h"
+#include "archi/memory/obj/op.var.h"
+#include "archi/memory/exe/op.typ.h"
 #include "archi/memory/exe/tag.def.h"
 
 
@@ -50,9 +50,18 @@ MEMBERS_dexgraph_op_data__memory_copy[] = {
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_copy_t, length, 1, VTYPE_size),
 };
 
+#ifdef __GNUC__
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wmissing-braces"
+#endif
+
 const archi_aggr_type_t
 archi_aggr_type__dexgraph_op_data__memory_copy = ARCHI_AGGR_TYPE(
         archi_dexgraph_op_data__memory_copy_t,
         ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_COPY,
         MEMBERS_dexgraph_op_data__memory_copy);
+
+#ifdef __GNUC__
+#  pragma GCC diagnostic pop
+#endif
 

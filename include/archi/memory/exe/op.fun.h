@@ -20,12 +20,12 @@
 
 /**
  * @file
- * @brief DEG operation function for copying memory.
+ * @brief DEG operation functions for memory operations.
  */
 
 #pragma once
-#ifndef _ARCHI_MEMORY_EXE_COPY_FUN_H_
-#define _ARCHI_MEMORY_EXE_COPY_FUN_H_
+#ifndef _ARCHI_MEMORY_EXE_OP_FUN_H_
+#define _ARCHI_MEMORY_EXE_OP_FUN_H_
 
 #include "archi/exec/i/operation.typ.h"
 
@@ -37,5 +37,12 @@
  */
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_copy);
 
-#endif // _ARCHI_MEMORY_EXE_COPY_FUN_H_
+/**
+ * @brief Operation function: fill memory.
+ *
+ * Function data type: archi_dexgraph_op_data__memory_copy_t.
+ */
+ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_fill);
+
+#endif // _ARCHI_MEMORY_EXE_OP_FUN_H_
 

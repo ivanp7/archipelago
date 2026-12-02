@@ -61,9 +61,18 @@ MEMBERS_dexgraph_op_data__memory_map_unmap_wrapper[] = {
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_map_unmap_wrapper_t, map_length, 1, VTYPE_size),
 };
 
+#ifdef __GNUC__
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wmissing-braces"
+#endif
+
 const archi_aggr_type_t
 archi_aggr_type__dexgraph_op_data__memory_map_unmap_wrapper = ARCHI_AGGR_TYPE(
         archi_dexgraph_op_data__memory_map_unmap_wrapper_t,
         ARCHI_POINTER_DATA_TAG__DEXGRAPH_OP_DATA__MEMORY_MAP_UNMAP_WRAPPER,
         MEMBERS_dexgraph_op_data__memory_map_unmap_wrapper);
+
+#ifdef __GNUC__
+#  pragma GCC diagnostic pop
+#endif
 

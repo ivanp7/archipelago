@@ -20,12 +20,12 @@
 
 /**
  * @file
- * @brief Data for DEG operation function for copying memory.
+ * @brief Data for DEG operation functions for memory operations.
  */
 
 #pragma once
-#ifndef _ARCHI_MEMORY_EXE_COPY_TYP_H_
-#define _ARCHI_MEMORY_EXE_COPY_TYP_H_
+#ifndef _ARCHI_MEMORY_EXE_OP_TYP_H_
+#define _ARCHI_MEMORY_EXE_OP_TYP_H_
 
 #include "archi_base/pointer.typ.h"
 
@@ -45,5 +45,5 @@ typedef struct archi_dexgraph_op_data__memory_copy {
     size_t length; ///< Number of data elements to copy.
 } archi_dexgraph_op_data__memory_copy_t;
 
-#endif // _ARCHI_MEMORY_EXE_COPY_TYP_H_
+#endif // _ARCHI_MEMORY_EXE_OP_TYP_H_
 

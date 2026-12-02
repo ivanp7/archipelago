@@ -20,12 +20,12 @@
 
 /**
  * @file
- * @brief Aggregate type descriptions for data of operation functions for memory copying.
+ * @brief Aggregate type descriptions for data of operation functions for memory operations.
  */
 
 #pragma once
-#ifndef _ARCHI_MEMORY_OBJ_COPY_VAR_H_
-#define _ARCHI_MEMORY_OBJ_COPY_VAR_H_
+#ifndef _ARCHI_MEMORY_OBJ_OP_VAR_H_
+#define _ARCHI_MEMORY_OBJ_OP_VAR_H_
 
 #include "archi/aggr/obj/generic.typ.h"
 
@@ -37,5 +37,5 @@ extern
 const archi_aggr_type_t
 archi_aggr_type__dexgraph_op_data__memory_copy;
 
-#endif // _ARCHI_MEMORY_OBJ_COPY_VAR_H_
+#endif // _ARCHI_MEMORY_OBJ_OP_VAR_H_
 
