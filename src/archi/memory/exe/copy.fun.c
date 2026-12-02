@@ -28,8 +28,7 @@
 #include "archi/memory/exe/tag.def.h"
 #include "archi/exec/i/operation.def.h"
 #include "archi_base/pointer.fun.h"
-
-#include <string.h> // for memmove()
+#include "archi_base/util/memory.fun.h"
 
 
 ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_copy)
@@ -44,24 +43,41 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__memory_copy)
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "memory copying operation data is NULL");
         return;
     }
-    else if (copy->destination == NULL)
+
+    // Check validness of parameters
+    if (copy->offset_src > PTRDIFF_MAX)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination memory is NULL");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "source offset is greater than PTRDIFF_MAX");
         return;
     }
-    else if (copy->source == NULL)
+    else if (copy->offset_dest > PTRDIFF_MAX)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source memory is NULL");
-        return;
-    }
-    else if (copy->stride == 0)
-    {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "stride is zero");
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "destination offset is greater than PTRDIFF_MAX");
         return;
     }
 
-    memmove((char*)copy->destination + copy->offset_dest * copy->stride,
-            (const char*)copy->source + copy->offset_src * copy->stride,
-            copy->length * copy->stride);
+    // Compute offset pointers
+    ARCHI_ERROR_RESET();
+    archi_pointer_t destination = archi_pointer_offset(copy->destination, copy->offset_dest);
+
+    if (archi_error()->code != 0)
+    {
+        ARCHI_ERROR_MESSAGE("destination: %s", archi_error()->message);
+        return;
+    }
+
+    ARCHI_ERROR_RESET();
+    archi_pointer_t source = archi_pointer_offset(copy->source, copy->offset_src);
+
+    if (archi_error()->code != 0)
+    {
+        ARCHI_ERROR_MESSAGE("source: %s", archi_error()->message);
+        return;
+    }
+
+    // Copy the memory
+    archi_memmove(destination, source, copy->length);
 }
 

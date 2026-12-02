@@ -27,6 +27,8 @@
 #ifndef _ARCHI_MEMORY_EXE_COPY_TYP_H_
 #define _ARCHI_MEMORY_EXE_COPY_TYP_H_
 
+#include "archi_base/pointer.typ.h"
+
 #include <stddef.h> // for size_t
 
 
@@ -34,14 +36,13 @@
  * @brief Operation function data: copy memory.
  */
 typedef struct archi_dexgraph_op_data__memory_copy {
-    void *destination; ///< Destination memory.
-    const void *source; ///< Source memory.
+    archi_pointer_t destination; ///< Destination memory.
+    archi_pointer_t source; ///< Source memory.
 
     size_t offset_dest; ///< Offset to destination area in data elements.
     size_t offset_src; ///< Offset to source area in data elements.
 
     size_t length; ///< Number of data elements to copy.
-    size_t stride; ///< Size of a data element in bytes.
 } archi_dexgraph_op_data__memory_copy_t;
 
 #endif // _ARCHI_MEMORY_EXE_COPY_TYP_H_

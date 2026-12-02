@@ -29,11 +29,12 @@
 #include "archi_base/pointer.fun.h"
 #include "archi_base/pointer.def.h"
 #include "archi_base/tag.def.h"
+#include "archi_base/util/memory.fun.h"
 #include "archi_base/util/plist.fun.h"
 #include "archi_base/util/check.fun.h"
 
 #include <stdlib.h> // for malloc(), free()
-#include <string.h> // for strcmp(), memcpy(), memmove()
+#include <string.h> // for strcmp(), memcpy()
 #include <stdint.h> // for uintmax_t
 
 
@@ -550,24 +551,16 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
         {
             if (slot.num_indices != 0)
                 ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
-            else if (!ARCHI_POINTER_TO_WRITABLE_DATA(context->attr))
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination memory is not writable");
-                return;
-            }
-
-            size_t dest_length, dest_stride;
-            archi_pointer_attr_unpk__pdata(context->attr, &dest_length, &dest_stride, NULL);
 
             // Parse parameters
-            archi_rcpointer_t source = {0};
+            archi_pointer_t source = {0};
             size_t src_offset = 0, dest_offset = 0, copy_length = 0;
             bool source_set = false, copy_length_set = false;
             {
                 archi_plist_param_t parsed[] = {
                     {.name = "src",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
-                        .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(source), &source_set}},
+                        .assign = {archi_plist_assign__pointer, ARCHI_SPAN(source), &source_set}},
                     {.name = "src_offset",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(src_offset), NULL}},
@@ -590,70 +583,43 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                 ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source pointer is not set");
                 return;
             }
-
-            size_t src_length, src_stride;
-            if (!archi_pointer_attr_unpk__pdata(source.attr, &src_length, &src_stride, NULL))
+            else if (src_offset > PTRDIFF_MAX)
             {
-                ARCHI_ERROR_MESSAGE("source is not primitive data");
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "source offset is greater than PTRDIFF_MAX");
+                return;
+            }
+            else if (dest_offset > PTRDIFF_MAX)
+            {
+                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                        "destination offset is greater than PTRDIFF_MAX");
                 return;
             }
 
-            if (dest_offset > dest_length)
+            // Compute offset pointers
+            ARCHI_ERROR_RESET();
+            archi_pointer_t destination = archi_pointer_offset(context->p, dest_offset);
+
+            if (archi_error()->code != 0)
             {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination offset (%zu) exceeds destination length (%zu)",
-                        dest_offset, dest_length);
-                return;
-            }
-            else if (src_offset > src_length)
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source offset (%zu) exceeds source length (%zu)",
-                        src_offset, src_length);
+                ARCHI_ERROR_MESSAGE("destination: %s", archi_error()->message);
                 return;
             }
 
-            if (!copy_length_set)
-                copy_length = dest_length - dest_offset;
+            ARCHI_ERROR_RESET();
+            source = archi_pointer_offset(source, src_offset);
 
-            if (copy_length != 0)
+            if (archi_error()->code != 0)
             {
-                if (context->ptr == NULL)
-                {
-                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "destination pointer is NULL");
-                    return;
-                }
-                else if (source.ptr == NULL)
-                {
-                    ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source pointer is NULL");
-                    return;
-                }
-            }
-
-            size_t copy_size = copy_length * dest_stride;
-
-            if (copy_size % src_stride != 0)
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area size (%zu) is not divisible by source stride (%zu)",
-                        copy_size, src_stride);
-                return;
-            }
-
-            if (dest_offset + copy_length > dest_length)
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of destination bounds (length = %zu)",
-                        dest_offset, copy_length, dest_length);
-                return;
-            }
-            else if (src_offset + (copy_size / src_stride) > src_length)
-            {
-                ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copied area (offset = %zu, length = %zu) is out of source bounds (length = %zu)",
-                        src_offset, copy_size / src_stride, src_length);
+                ARCHI_ERROR_MESSAGE("source: %s", archi_error()->message);
                 return;
             }
 
             // Copy the memory
-            memmove((char*)context->ptr + dest_offset * dest_stride,
-                    (const char*)source.cptr + src_offset * src_stride,
-                    copy_size);
+            if (copy_length_set && (copy_length == 0)) // explicit zero length
+                return;
+
+            archi_memmove(destination, source, copy_length);
         }
         else if (!strcmp(slot.name, "fill"))
         {

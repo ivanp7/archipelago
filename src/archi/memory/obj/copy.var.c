@@ -34,7 +34,7 @@ VTYPE_size = ARCHI_AGGR_MEMBER_TYPE__VALUE(size_t, 0);
 
 static
 const archi_aggr_member_type__pointer_t
-PTYPE_data = ARCHI_AGGR_MEMBER_TYPE__POINTER_TO_CDATA(void*, 0);
+PTYPE_data = ARCHI_AGGR_MEMBER_TYPE__POINTER_TO_CDATA(archi_pointer_t, 0);
 
 /*****************************************************************************/
 
@@ -48,7 +48,6 @@ MEMBERS_dexgraph_op_data__memory_copy[] = {
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_copy_t, offset_src, 1, VTYPE_size),
 
     ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_copy_t, length, 1, VTYPE_size),
-    ARCHI_AGGR_MEMBER__VALUE(archi_dexgraph_op_data__memory_copy_t, stride, 1, VTYPE_size),
 };
 
 const archi_aggr_type_t
