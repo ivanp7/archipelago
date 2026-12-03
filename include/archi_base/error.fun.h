@@ -98,5 +98,12 @@ archi_error(void);
     *archi_error() = archi_error_local;                                         \
 } while (0)
 
+/**
+ * @brief Update the current error location.
+ */
+#define ARCHI_ERROR_RELOCATE()  do {                                                \
+    archi_error()->location = (archi_error_location_t)ARCHI_ERROR_LOCATION_HERE();  \
+} while (0)
+
 #endif // _ARCHI_BASE_ERROR_FUN_H_
 
