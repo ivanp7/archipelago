@@ -1483,30 +1483,8 @@ class FileContext(ContextWhitelist):
                   'mode': _TYPE_INT,
                   'stream': _TYPE_BOOL}
 
-    class ReadCallParameters(ParametersWhitelist):
-        PARAMS = {'dest': _TYPE_DATA,
-                  'dest_offset': _TYPE_SIZE,
-                  'length': _TYPE_SIZE}
-
-    class WriteCallParameters(ParametersWhitelist):
-        PARAMS = {'src': _TYPE_DATA,
-                  'src_offset': _TYPE_SIZE,
-                  'length': _TYPE_SIZE}
-
-    class SyncCallParameters(ParametersWhitelist):
-        PARAMS = {}
-
     GETTER_SLOTS = {'fd': (TypeAttr.from_type(typ.archi_file_descriptor_t),
-                           lambda value: PrimitiveData(typ.archi_file_descriptor_t(value))),
-                    'offset': _TYPE_LONGLONG}
-
-    CALL_SLOTS = {'read': (None, ReadCallParameters),
-                  'write': (None, WriteCallParameters),
-                  'sync': (None, SyncCallParameters)}
-
-    SETTER_SLOTS = {'offset': _TYPE_LONGLONG,
-                    'offset.end': _TYPE_LONGLONG,
-                    'offset.shift': _TYPE_LONGLONG}
+                           lambda value: PrimitiveData(typ.archi_file_descriptor_t(value)))}
 
 
 class FileStdContext(FileContext):

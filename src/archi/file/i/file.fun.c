@@ -192,7 +192,8 @@ archi_file_seek(
 size_t
 archi_file_read(
         archi_file_descriptor_t fd,
-        archi_pointer_t destination)
+        archi_pointer_t destination,
+        size_t length)
 {
     if (fd < 0)
     {
@@ -206,18 +207,30 @@ archi_file_read(
                 "destination is not a pointer to writable or transient data");
         return 0;
     }
-
-    size_t length, stride;
-    if (!archi_pointer_attr_unpk__pdata(destination.attr, &length, &stride, NULL))
+    else if (!archi_pointer_valid(destination))
         return 0;
 
-    size_t size = length * stride;
+    size_t dest_length, dest_stride;
+    if (!archi_pointer_attr_unpk__pdata(destination.attr, &dest_length, &dest_stride, NULL))
+        return 0;
+
+    if (length == 0)
+        length = dest_length;
+    else if (length > dest_length)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "read length (%zu) exceeds destination length (%zu)", length, dest_length);
+        return 0;
+    }
+
+    size_t size = length * dest_stride;
 
     if (size == 0)
         return 0;
     else if (size > SSIZE_MAX)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file read size (%zu) is greater than SSIZE_MAX", size);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "file read size (%zu) is greater than SSIZE_MAX", size);
         return 0;
     }
 
@@ -230,7 +243,8 @@ archi_file_read(
         ssize_t num_read = read(fd, dest, size - total_read);
         if (num_read < 0)
         {
-            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT, "couldn't read data from file descriptor (%i)", fd);
+            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT,
+                    "couldn't read data from file descriptor (%i)", fd);
             return total_read;
         }
 
@@ -244,7 +258,8 @@ archi_file_read(
 size_t
 archi_file_write(
         archi_file_descriptor_t fd,
-        archi_pointer_t source)
+        archi_pointer_t source,
+        size_t length)
 {
     if (fd < 0)
     {
@@ -256,18 +271,30 @@ archi_file_write(
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "source is not a pointer to data");
         return 0;
     }
-
-    size_t length, stride;
-    if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, NULL))
+    else if (!archi_pointer_valid(source))
         return 0;
 
-    size_t size = length * stride;
+    size_t src_length, src_stride;
+    if (!archi_pointer_attr_unpk__pdata(source.attr, &src_length, &src_stride, NULL))
+        return 0;
+
+    if (length == 0)
+        length = src_length;
+    else if (length > src_length)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "write length (%zu) exceeds source length (%zu)", length, src_length);
+        return 0;
+    }
+
+    size_t size = length * src_stride;
 
     if (size == 0)
         return 0;
     else if (size > SSIZE_MAX)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "file write size (%zu) is greater than SSIZE_MAX", size);
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
+                "file write size (%zu) is greater than SSIZE_MAX", size);
         return 0;
     }
 
@@ -280,7 +307,8 @@ archi_file_write(
         ssize_t num_written = write(fd, src, size - total_written);
         if (num_written < 0)
         {
-            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT, "couldn't write data to file descriptor (%i)", fd);
+            ARCHI_ERROR_SET__ERRNO(ARCHI__ECONSTRAINT,
+                    "couldn't write data to file descriptor (%i)", fd);
             return total_written;
         }
 

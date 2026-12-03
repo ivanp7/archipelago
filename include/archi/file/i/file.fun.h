@@ -86,6 +86,8 @@ archi_file_seek(
 /**
  * @brief Read data from file.
  *
+ * If `length` is zero, the whole destination buffer is read.
+ *
  * @note This function sets archi_error() in case of error.
  *
  * @return Number of bytes read.
@@ -93,11 +95,14 @@ archi_file_seek(
 size_t
 archi_file_read(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_pointer_t destination ///< [in,out] Destination buffer.
+        archi_pointer_t destination, ///< [in] Destination buffer.
+        size_t length ///< [in] Number of elements to read.
 );
 
 /**
  * @brief Write data to file.
+ *
+ * If `length` is zero, the whole source buffer is written.
  *
  * @note This function sets archi_error() in case of error.
  *
@@ -106,7 +111,8 @@ archi_file_read(
 size_t
 archi_file_write(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
-        archi_pointer_t source ///< [in] Source buffer.
+        archi_pointer_t source, ///< [in] Source buffer.
+        size_t length ///< [in] Number of elements to write.
 );
 
 /**

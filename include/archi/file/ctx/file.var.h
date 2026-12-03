@@ -50,25 +50,6 @@
  *
  * Getter slots:
  * - "fd"       : (archi_file_descriptor_t) file descriptor
- * - "offset"   : (long long) file offset (in bytes) from file beginning
- *
- * Calls:
- * - "read"     : read data from file to memory
- *      parameters:
- *        - "dest"          : destination
- *        - "dest_offset"   : (size_t) offset within destination
- *        - "length"        : (size_t) number of strides to read
- * - "write"    : write data to file from memory
- *      parameters:
- *        - "src"           : source
- *        - "src_offset"    : (size_t) offset within source
- *        - "length"        : (size_t) number of strides to write
- * - "sync"     : synchronize file state with storage
- *
- * Setter slots:
- * - "offset"       : (long long) file offset (in bytes) from file beginning
- * - "offset.end"   : (long long) file offset (in bytes) from file end
- * - "offset.shift" : (long long) file offset (in bytes) from the current position
  */
 extern
 const archi_context_interface_t
@@ -80,7 +61,8 @@ archi_context_interface__file;
  * Initialization parameters:
  * - "id"   : (int) ID number of a stream (0 = stdin, 1 = stdout, 2 = stderr)
  *
- * All slots are the same as for @p archi_context_interface__file.
+ * Getter slots:
+ * - "fd"   : (archi_file_descriptor_t) file descriptor
  */
 extern
 const archi_context_interface_t

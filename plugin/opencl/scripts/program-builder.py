@@ -13,10 +13,14 @@ from archi.object import PrimitiveData, String, KeyValueList
 from archi.script import errprint, write_input_file
 from archi.context import (
         Parameters,
+        Context,
         FileContext,
         LibraryContext,
+        DexgraphOperationFuncSymbol,
+        DexgraphOperationDataSymbol,
         )
 from archi.registry import Registry
+from archi.helper import AggregateHelper, DexgraphHelper
 from archi.procedure import EnvironmentVariablesProcedure
 from archi.plugin.opencl import (
         OpenCLContext,
@@ -237,13 +241,31 @@ with app.temp_context(Registry.key('plugin.opencl', PREFIX),
                     cflags=env['CFLAGS'], lflags=env['LFLAGS'])
 
     with app.deleted_context(Registry.key('program', PREFIX)) as opencl_program:
-        # Write program binaries to output files
-        for i, out_file in enumerate(args.out):
-            with app.temp_context(Registry.key(f'out_file[{i}]', PREFIX),
-                                  I_FILE(pathname=out_file, writable=True,
-                                         create=True, truncate=True, mode=0o644)) as file:
-                # Write the program binary for the current device into the output file
-                app(file.write(src=opencl_program.binary[i]))
+        # Create a DEG operation sequence for the file writing operation
+        file_write_op = DexgraphOperationFuncSymbol.slot('file_write', Registry.BUILTIN.executable)
+
+        file_write_op_data = AggregateHelper(app, PREFIX).new_object(
+                'dexgraph.op.file_write.data',
+                metadata=DexgraphOperationDataSymbol.full_name('file_read_write'))
+
+        operation_seq = DexgraphHelper(app, PREFIX).new_operation_seq(
+                'dexgraph.ops',
+                operations=((file_write_op, file_write_op_data.object),))
+
+        with app.deleted_context(Context.key_of(file_write_op_data)), \
+                app.deleted_context(Context.key_of(operation_seq)):
+            # Write program binaries to output files
+            for i, out_file in enumerate(args.out):
+                # Create the file for i-th program binary
+                with app.temp_context(Registry.key(f'out_file[{i}]', PREFIX),
+                                    I_FILE(pathname=out_file, writable=True,
+                                            create=True, truncate=True, mode=0o644)) as file:
+
+                    app(file_write_op_data.member.fd << file.fd)
+                    app(file_write_op_data.member.buffer << opencl_program.binary[i])
+
+                    # Write the program binary for the current device into the output file
+                    app(operation_seq.execute())
 
 ###############################################################################
 # Generate the .archi file
