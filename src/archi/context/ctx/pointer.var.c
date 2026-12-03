@@ -253,10 +253,11 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
 {
     // Parse parameters
     archi_rcpointer_t data = {0};
-    long long offset = 0;
+    ptrdiff_t offset = 0;
     size_t offset_unit = 1;
     bool writable = false;
-    size_t length = 0, stride = 1, alignment = 1;
+    ptrdiff_t length = 0;
+    size_t stride = 1, alignment = 1;
     bool writable_set = false, length_set = false, stride_set = false, alignment_set = false;
     {
         archi_plist_param_t parsed[] = {
@@ -264,7 +265,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
                 .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {.name = "offset",
-                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
+                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                 .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
             {.name = "offset_unit",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
@@ -273,7 +274,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__pdpointer)
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, char)}},
                 .assign = {archi_plist_assign__bool, ARCHI_SPAN(writable), &writable_set}},
             {.name = "length",
-                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                 .assign = {archi_plist_assign__value, ARCHI_SPAN(length), &length_set}},
             {.name = "stride",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
@@ -408,13 +409,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             if (slot.num_indices != 0)
                 ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-            size_t length;
+            ptrdiff_t length;
             archi_pointer_attr_unpk__pdata(context->attr, &length, NULL, NULL);
 
             archi_rcpointer_t value = {
                 .ptr = &length,
                 .attr = ARCHI_POINTEE_MEM__DATA_TRANSIENT |
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t),
+                    ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t),
             };
 
             ARCHI_CONTEXT_YIELD(value);
@@ -442,7 +443,8 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             size_t size;
             {
-                size_t length, stride;
+                ptrdiff_t length;
+                size_t stride;
                 archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
                 size = length * stride;
             }
@@ -485,11 +487,11 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment);
 
             // Parse parameters
-            long long offset = 0;
+            ptrdiff_t offset = 0;
             {
                 archi_plist_param_t parsed[] = {
                     {.name = "offset",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
                     {0},
                 };
@@ -512,14 +514,15 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
             if (slot.num_indices != 0)
                 ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-            size_t length, stride, alignment;
+            ptrdiff_t length;
+            size_t stride, alignment;
             archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, &alignment);
 
             // Parse parameters
             {
                 archi_plist_param_t parsed[] = {
                     {.name = "length",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(length), NULL}},
                     {.name = "stride",
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
@@ -554,7 +557,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             // Parse parameters
             archi_pointer_t source = {0};
-            size_t src_offset = 0, dest_offset = 0, copy_length = 0;
+            ptrdiff_t src_offset = 0, dest_offset = 0, copy_length = 0;
             bool source_set = false, copy_length_set = false;
             {
                 archi_plist_param_t parsed[] = {
@@ -562,13 +565,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
                         .assign = {archi_plist_assign__pointer, ARCHI_SPAN(source), &source_set}},
                     {.name = "src_offset",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(src_offset), NULL}},
                     {.name = "offset",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(dest_offset), NULL}},
                     {.name = "length",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(copy_length), &copy_length_set}},
                     {0},
                 };
@@ -628,7 +631,7 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
 
             // Parse parameters
             archi_pointer_t pattern = {0};
-            size_t offset = 0, fill_length = 0;
+            ptrdiff_t offset = 0, fill_length = 0;
             bool pattern_set = false, fill_length_set = false;
             {
                 size_t stride, alignment;
@@ -639,10 +642,10 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__pdpointer)
                         .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__pdata(1, stride, alignment)}},
                         .assign = {archi_plist_assign__pointer, ARCHI_SPAN(pattern), &pattern_set}},
                     {.name = "offset",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
                     {.name = "length",
-                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},
+                        .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                         .assign = {archi_plist_assign__value, ARCHI_SPAN(fill_length), &fill_length_set}},
                     {0},
                 };
@@ -727,13 +730,13 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
         if (slot.num_indices != 0)
             ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
         else if (!archi_pointer_attr_compatible(value.attr,
-                    ARCHI_POINTER_ATTR__PDATA(1, size_t)))
+                    ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)))
         {
             ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "assigned value is not a size_t");
             return;
         }
 
-        size_t length = *(size_t*)value.ptr;
+        ptrdiff_t length = *(size_t*)value.ptr;
 
         size_t stride, alignment;
         archi_pointer_attr_unpk__pdata(context->attr, NULL, &stride, &alignment);
@@ -762,7 +765,8 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
             return;
         }
 
-        size_t length, alignment;
+        ptrdiff_t length;
+        size_t alignment;
         {
             size_t old_stride;
             archi_pointer_attr_unpk__pdata(context->attr, &length, &old_stride, &alignment);
@@ -797,7 +801,8 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__pdpointer)
 
         size_t alignment = *(size_t*)value.ptr;
 
-        size_t length, stride;
+        ptrdiff_t length;
+        size_t stride;
         archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
 
         archi_pointer_attr_t attr = archi_pointer_attr__pdata(length, stride, alignment);
@@ -832,7 +837,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
 {
     // Parse parameters
     archi_rcpointer_t data = {0};
-    long long offset = 0;
+    ptrdiff_t offset = 0;
     size_t offset_unit = 1;
     bool writable = false;
     archi_pointer_attr_t tag = 0;
@@ -843,7 +848,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__cdpointer)
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){archi_pointer_attr__cdata(0)}},
                 .assign = {archi_plist_assign__rcpointer, ARCHI_SPAN(data), NULL}},
             {.name = "offset",
-                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, long long)}},
+                .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t)}},
                 .assign = {archi_plist_assign__value, ARCHI_SPAN(offset), NULL}},
             {.name = "offset_unit",
                 .check = {archi_value_check__attr, (archi_pointer_attr_t[]){ARCHI_POINTER_ATTR__PDATA(1, size_t)}},

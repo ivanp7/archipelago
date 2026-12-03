@@ -70,10 +70,10 @@ archi_context_interface__dpointer;
  *
  * Initialization parameters:
  * - "pointee"      : data to store
- * - "offset"       : (long long) offset applied to the pointer
+ * - "offset"       : (ptrdiff_t) offset applied to the pointer
  * - "offset_unit"  : (size_t) unit of the offset applied to the pointer
  * - "writable"     : (char) data writability flag
- * - "length"       : (size_t) number of data elements
+ * - "length"       : (ptrdiff_t) number of data elements
  * - "stride"       : (size_t) size of a data element in bytes
  * - "alignment"    : (size_t) data alignment requirement
  *
@@ -81,7 +81,7 @@ archi_context_interface__dpointer;
  * - "pointee"      : stored data
  * - [offset]       : data stored at offset
  * - "writable"     : (char) data writability flag
- * - "length"       : (size_t) number of data elements
+ * - "length"       : (ptrdiff_t) number of data elements
  * - "stride"       : (size_t) size of a data element in bytes
  * - "size"         : (size_t) total size of data in bytes
  * - "alignment"    : (size_t) data alignment requirement
@@ -89,28 +89,28 @@ archi_context_interface__dpointer;
  * Calls:
  * - "shift_ptr"    : shift the pointer by arbitrary number of strides
  *      parameters:
- *        - "offset"    : (long long) offset within pointee in strides
+ *        - "offset"    : (ptrdiff_t) offset within pointee in strides
  * - "set_attr"     : change length, stride, alignment requirement
  *      parameters:
- *        - "length"    : (size_t) number of data elements
+ *        - "length"    : (ptrdiff_t) number of data elements
  *        - "stride"    : (size_t) size of a data element in bytes
  *        - "alignment" : (size_t) data alignment requirement
  * - "copy"         : copy memory
  *      parameters:
  *        - "src"           : source
- *        - "src_offset"    : (size_t) offset within source
- *        - "offset"        : (size_t) offset within destination
- *        - "length"        : (size_t) number of destination strides to copy
+ *        - "src_offset"    : (ptrdiff_t) offset within source
+ *        - "offset"        : (ptrdiff_t) offset within destination
+ *        - "length"        : (ptrdiff_t) number of destination strides to copy
  * - "fill"         : fill memory with pattern
  *      parameters:
  *        - "pattern"   : pattern
- *        - "offset"    : (size_t) offset within destination
- *        - "length"    : (size_t) number of strides to fill
+ *        - "offset"    : (ptrdiff_t) offset within destination
+ *        - "length"    : (ptrdiff_t) number of strides to fill
  *
  * Setter slots:
  * - "pointee"      : data to store
  * - "writable"     : (char) data writability flag
- * - "length"       : (size_t) number of data elements
+ * - "length"       : (ptrdiff_t) number of data elements
  * - "stride"       : (size_t) size of a data element in bytes (preserves total data size)
  * - "alignment"    : (size_t) data alignment requirement
  */
@@ -123,7 +123,7 @@ archi_context_interface__pdpointer;
  *
  * Initialization parameters:
  * - "pointee"      : data to store
- * - "offset"       : (long long) offset applied to the pointer
+ * - "offset"       : (ptrdiff_t) offset applied to the pointer
  * - "offset_unit"  : (size_t) unit of the offset applied to the pointer
  * - "writable"     : (char) data writability flag
  * - "tag"          : (archi_pointer_attr_t) data type tag

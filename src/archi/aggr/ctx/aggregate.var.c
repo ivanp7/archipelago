@@ -127,11 +127,6 @@ archi_context_slot__member_spec(
             ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "negative index was provided");
             return NULL;
         }
-        else if ((size_t)slot.index[i] > SIZE_MAX)
-        {
-            ARCHI_ERROR_SET_CONST(ARCHI__EINDEX, "index is greater than SIZE_MAX");
-            return NULL;
-        }
     }
 
     // Prepare array of member specifiers

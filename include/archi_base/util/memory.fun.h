@@ -29,7 +29,7 @@
 
 #include "archi_base/pointer.typ.h"
 
-#include <stddef.h> // for size_t
+#include <stddef.h> // for ptrdiff_t
 #include <stdbool.h>
 
 
@@ -50,7 +50,7 @@ bool
 archi_memmove(
         archi_pointer_t destination, ///< [in] Destination.
         archi_pointer_t source, ///< [in] Source.
-        size_t length ///< Number of data elements to copy.
+        ptrdiff_t length ///< Number of data elements to copy.
 );
 
 /**
@@ -74,7 +74,7 @@ bool
 archi_memfill(
         archi_pointer_t destination, ///< [in] Destination.
         archi_pointer_t pattern, ///< [in] Pattern.
-        size_t length ///< Number of data elements to fill.
+        ptrdiff_t length ///< Number of data elements to fill.
 );
 
 #endif // _ARCHI_BASE_UTIL_MEMORY_FUN_H_

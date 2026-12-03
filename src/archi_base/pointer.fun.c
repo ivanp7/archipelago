@@ -54,12 +54,17 @@ bitwidth_of(
 
 archi_pointer_attr_t
 archi_pointer_attr__pdata(
-        size_t length,
+        ptrdiff_t length,
         size_t stride,
         size_t alignment)
 {
     // Check validness of inputs
-    if (stride == 0)
+    if (length < 0)
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "length is negative");
+        return -1;
+    }
+    else if (stride == 0)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "stride is zero");
         return -1;
@@ -71,7 +76,7 @@ archi_pointer_attr__pdata(
                 stride);
         return -1;
     }
-    else if (ARCHI_SIZE_OVERFLOW(length, stride))
+    else if (ARCHI_SIZE_OVERFLOW((size_t)length, stride))
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
                 "length * stride (%zu * %zu) overflows size_t", length, stride);
@@ -152,7 +157,7 @@ int
 archi_pointer_attr_unpk(
         archi_pointer_attr_t attr,
         archi_pointer_attr_t *out_tag,
-        size_t *out_length,
+        ptrdiff_t *out_length,
         size_t *out_stride,
         size_t *out_alignment)
 {
@@ -177,7 +182,7 @@ archi_pointer_attr_unpk(
 bool
 archi_pointer_attr_unpk__pdata(
         archi_pointer_attr_t attr,
-        size_t *out_length,
+        ptrdiff_t *out_length,
         size_t *out_stride,
         size_t *out_alignment)
 {
@@ -316,8 +321,9 @@ archi_pointer_attr_compatible(
         }
         else if (!attr_is_complex && !sample_is_complex)
         {
-            size_t attr_length, attr_stride, attr_alignment;
-            size_t sample_length, sample_stride, sample_alignment;
+            ptrdiff_t attr_length, sample_length;
+            size_t attr_stride, sample_stride;
+            size_t attr_alignment, sample_alignment;
 
             archi_pointer_attr_unpk__pdata(attr, &attr_length, &attr_stride, &attr_alignment);
             archi_pointer_attr_unpk__pdata(sample, &sample_length, &sample_stride, &sample_alignment);
@@ -411,7 +417,8 @@ archi_pointer_valid(
 {
     if (ARCHI_POINTER_TO_PRIMITIVE_DATA(p.attr))
     {
-        size_t length, alignment;
+        ptrdiff_t length;
+        size_t alignment;
         archi_pointer_attr_unpk__pdata(p.attr, &length, NULL, &alignment);
 
         if (p.ptr != NULL)
@@ -446,35 +453,30 @@ archi_pointer_offset(
 {
     if (!archi_pointer_valid(p))
         return (archi_pointer_t){0};
-
-    size_t length, stride, alignment;
-    if (!archi_pointer_attr_unpk__pdata(p.attr, &length, &stride, &alignment))
+    else if (ARCHI_POINTER_TO_FUNCTION(p.attr))
+    {
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "can't offset a pointer to function");
         return (archi_pointer_t){0};
+    }
 
     if (offset == 0)
         return p;
-    else if (offset > 0)
+
+    ptrdiff_t length;
+    size_t stride, alignment;
+    if (!archi_pointer_attr_unpk__pdata(p.attr, &length, &stride, &alignment))
+        return (archi_pointer_t){0};
+
+    if (offset > 0)
     {
-        size_t pos_offset = offset;
-
-        if (pos_offset > length)
+        if (offset > length)
         {
             ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                    "offset (%zu) is greater than data length (%zu)", pos_offset, length);
-            return (archi_pointer_t){0};
-        }
-        else if (ARCHI_SIZE_OVERFLOW(pos_offset, stride))
-        {
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                    "offset * stride (%zu * %zu) overflows size_t", pos_offset, stride);
+                    "offset (%ti) is greater than data length (%ti)", offset, length);
             return (archi_pointer_t){0};
         }
 
-        return (archi_pointer_t){
-            .ptr = (char*)p.ptr + pos_offset * stride,
-            .attr = (p.attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                archi_pointer_attr__pdata(length - pos_offset, stride, alignment),
-        };
+        p.ptr = (char*)p.ptr + (offset * stride);
     }
     else // if (offset < 0)
     {
@@ -484,33 +486,19 @@ archi_pointer_offset(
             return (archi_pointer_t){0};
         }
 
-        size_t neg_offset = (size_t)(-(offset + 1)) + 1; // avoid UB for PTRDIFF_MIN
-
-        if (length + neg_offset < length)
+        if (offset < length - ARCHI_POINTER_ATTR_MAX__DATA_LENGTH(stride))
         {
             ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                    "offset + length (%zu + %zu) overflows size_t", neg_offset, length);
-            return (archi_pointer_t){0};
-        }
-        else if (length + neg_offset >= (ARCHI_POINTER_ATTR_MAX__DATA_SIZE + 1) / stride)
-        {
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                    "(offset + length) * stride ((%zu + %zu) * %zu) exceeds ARCHI_POINTER_ATTR_MAX__DATA_SIZE",
-                    neg_offset, length, stride);
-            return (archi_pointer_t){0};
-        }
-        else if (ARCHI_SIZE_OVERFLOW(neg_offset, stride))
-        {
-            ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                    "offset * stride (%zu * %zu) overflows size_t", neg_offset, stride);
+                    "length - offset (%ti - (%ti)) is greater than the maximum supported length", length, offset);
             return (archi_pointer_t){0};
         }
 
-        return (archi_pointer_t){
-            .ptr = (char*)p.ptr - neg_offset * stride,
-            .attr = (p.attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
-                archi_pointer_attr__pdata(length + neg_offset, stride, alignment),
-        };
+        p.ptr = (char*)p.ptr - (-offset * stride); // deal with the integer conversions
     }
+
+    p.attr = (p.attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND) |
+        archi_pointer_attr__pdata(length - offset, stride, alignment);
+
+    return p;
 }
 

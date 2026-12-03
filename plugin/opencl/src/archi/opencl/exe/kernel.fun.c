@@ -52,7 +52,8 @@ ARCHI_DEXGRAPH_OPERATION_FUNC(archi_dexgraph_op__opencl_kernel_set_arg_value)
         return;
     }
 
-    size_t length, stride;
+    ptrdiff_t length;
+    size_t stride;
     if (!archi_pointer_attr_unpk__pdata(setarg_data->value.attr, &length, &stride, NULL))
         return;
 

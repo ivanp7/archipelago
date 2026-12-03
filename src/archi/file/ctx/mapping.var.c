@@ -183,7 +183,8 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__file_mapping)
 static
 ARCHI_CONTEXT_FINAL_FUNC(archi_context_final__file_mapping)
 {
-    size_t length, stride;
+    ptrdiff_t length;
+    size_t stride;
     archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
 
     archi_file_unmap((archi_span_t){.addr = context->ptr, .size = length * stride});
@@ -200,13 +201,13 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__file_mapping)
         if (slot.num_indices != 0)
             ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        size_t length;
+        ptrdiff_t length;
         archi_pointer_attr_unpk__pdata(context->attr, &length, NULL, NULL);
 
         archi_rcpointer_t value = {
             .ptr = &length,
             .attr = ARCHI_POINTEE_MEM__DATA_TRANSIENT |
-                ARCHI_POINTER_ATTR__PDATA(1, size_t),
+                ARCHI_POINTER_ATTR__PDATA(1, ptrdiff_t),
         };
 
         ARCHI_CONTEXT_YIELD(value);
@@ -232,7 +233,8 @@ ARCHI_CONTEXT_EVAL_FUNC(archi_context_eval__file_mapping)
         if (slot.num_indices != 0)
             ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        size_t length, stride;
+        ptrdiff_t length;
+        size_t stride;
         archi_pointer_attr_unpk__pdata(context->attr, &length, &stride, NULL);
 
         size_t size = length * stride;

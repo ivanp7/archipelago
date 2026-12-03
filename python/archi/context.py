@@ -1105,6 +1105,7 @@ _TYPE_INT = (TypeAttr.from_type(c.c_int),
              lambda value: PrimitiveData(c.c_int(value)))
 _TYPE_LONGLONG = (TypeAttr.from_type(c.c_longlong),
                   lambda value: PrimitiveData(c.c_longlong(value)))
+_TYPE_PTRDIFF = _TYPE_LONGLONG
 _TYPE_SIZE = (TypeAttr.from_type(c.c_size_t), _make_size_t)
 _TYPE_ATTR = (TypeAttr.from_type(TypeAttr),
               lambda value: PrimitiveData(TypeAttr(value)))
@@ -1152,36 +1153,36 @@ class PrimitiveDataPointerContext(ContextWhitelist):
 
     class InitParameters(ParametersWhitelist):
         PARAMS = {'pointee': _TYPE_DATA,
-                  'offset': _TYPE_LONGLONG,
+                  'offset': _TYPE_PTRDIFF,
                   'offset_unit': _TYPE_SIZE,
                   'writable': _TYPE_BOOL,
-                  'length': _TYPE_SIZE,
+                  'length': _TYPE_PTRDIFF,
                   'stride': _TYPE_SIZE,
                   'alignment': _TYPE_SIZE}
 
     class ShiftPtrCallParameters(ParametersWhitelist):
-        PARAMS = {'offset': _TYPE_LONGLONG}
+        PARAMS = {'offset': _TYPE_PTRDIFF}
 
     class SetAttrCallParameters(ParametersWhitelist):
-        PARAMS = {'length': _TYPE_SIZE,
+        PARAMS = {'length': _TYPE_PTRDIFF,
                   'stride': _TYPE_SIZE,
                   'alignment': _TYPE_SIZE}
 
     class CopyCallParameters(ParametersWhitelist):
         PARAMS = {'src': _TYPE_DATA,
-                  'src_offset': _TYPE_SIZE,
-                  'offset': _TYPE_SIZE,
-                  'length': _TYPE_SIZE}
+                  'src_offset': _TYPE_PTRDIFF,
+                  'offset': _TYPE_PTRDIFF,
+                  'length': _TYPE_PTRDIFF}
 
     class FillCallParameters(ParametersWhitelist):
         PARAMS = {'pattern': _TYPE_DATA,
-                  'offset': _TYPE_SIZE,
-                  'length': _TYPE_SIZE}
+                  'offset': _TYPE_PTRDIFF,
+                  'length': _TYPE_PTRDIFF}
 
     GETTER_SLOTS = {'pointee': _TYPE_DATA,
                     '': {1: _TYPE_DATA},
                     'writable': _TYPE_BOOL,
-                    'length': _TYPE_SIZE,
+                    'length': _TYPE_PTRDIFF,
                     'stride': _TYPE_SIZE,
                     'size': _TYPE_SIZE,
                     'alignment': _TYPE_SIZE}
@@ -1193,7 +1194,7 @@ class PrimitiveDataPointerContext(ContextWhitelist):
 
     SETTER_SLOTS = {'pointee': _TYPE_DATA,
                     'writable': _TYPE_BOOL,
-                    'length': _TYPE_SIZE,
+                    'length': _TYPE_PTRDIFF,
                     'stride': _TYPE_SIZE,
                     'alignment': _TYPE_SIZE}
 
@@ -1207,7 +1208,7 @@ class ComplexDataPointerContext(ContextWhitelist):
 
     class InitParameters(ParametersWhitelist):
         PARAMS = {'pointee': _TYPE_DATA,
-                  'offset': _TYPE_LONGLONG,
+                  'offset': _TYPE_PTRDIFF,
                   'offset_unit': _TYPE_SIZE,
                   'writable': _TYPE_BOOL,
                   'tag': _TYPE_ATTR}

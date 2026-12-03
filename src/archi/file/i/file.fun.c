@@ -193,7 +193,7 @@ size_t
 archi_file_read(
         archi_file_descriptor_t fd,
         archi_pointer_t destination,
-        size_t length)
+        ptrdiff_t length)
 {
     if (fd < 0)
     {
@@ -210,7 +210,8 @@ archi_file_read(
     else if (!archi_pointer_valid(destination))
         return 0;
 
-    size_t dest_length, dest_stride;
+    ptrdiff_t dest_length;
+    size_t dest_stride;
     if (!archi_pointer_attr_unpk__pdata(destination.attr, &dest_length, &dest_stride, NULL))
         return 0;
 
@@ -219,7 +220,7 @@ archi_file_read(
     else if (length > dest_length)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                "read length (%zu) exceeds destination length (%zu)", length, dest_length);
+                "read length (%ti) exceeds destination length (%ti)", length, dest_length);
         return 0;
     }
 
@@ -259,7 +260,7 @@ size_t
 archi_file_write(
         archi_file_descriptor_t fd,
         archi_pointer_t source,
-        size_t length)
+        ptrdiff_t length)
 {
     if (fd < 0)
     {
@@ -274,7 +275,8 @@ archi_file_write(
     else if (!archi_pointer_valid(source))
         return 0;
 
-    size_t src_length, src_stride;
+    ptrdiff_t src_length;
+    size_t src_stride;
     if (!archi_pointer_attr_unpk__pdata(source.attr, &src_length, &src_stride, NULL))
         return 0;
 
@@ -283,7 +285,7 @@ archi_file_write(
     else if (length > src_length)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT,
-                "write length (%zu) exceeds source length (%zu)", length, src_length);
+                "write length (%ti) exceeds source length (%ti)", length, src_length);
         return 0;
     }
 

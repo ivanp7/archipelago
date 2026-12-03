@@ -29,6 +29,7 @@
 
 #include "archi_base/pointer.typ.h"
 
+#include <stddef.h> // for size_t, ptrdiff_t
 #include <limits.h> // for CHAR_BIT
 #include <assert.h> // for static_assert()
 
@@ -225,6 +226,19 @@ enum {
 #define ARCHI_POINTER_ATTR_MAX__DATA_SIZE           \
     (((size_t)1 << ARCHI_POINTER_ATTR_WIDTH__PDATA_SHAPE) - 1)
 
+static_assert(ARCHI_POINTER_ATTR_MAX__DATA_SIZE <= PTRDIFF_MAX,
+        "the maximum data size representable by pointer attributes doesn't fit into ptrdiff_t");
+
+/**
+ * @def
+ * @brief Maximum data length that can be represented by the attribute format,
+ * for the specified data stride.
+ *
+ * @note `stride` must be positive and not greater than ARCHI_POINTER_ATTR_MAX__DATA_STRIDE.
+ */
+#define ARCHI_POINTER_ATTR_MAX__DATA_LENGTH(stride) \
+    ((ptrdiff_t)(ARCHI_POINTER_ATTR_MAX__DATA_SIZE / (stride)))
+
 /**
  * @def
  * @brief Maximum data stride that can be represented by the attribute format.
@@ -383,7 +397,7 @@ enum {
  */
 #define ARCHI_POINTER_NULLIFY_EMPTY(pointer) do {           \
     if (ARCHI_POINTER_TO_PRIMITIVE_DATA((pointer).attr)) {  \
-        size_t archi_length;                                \
+        ptrdiff_t archi_length;                             \
         archi_pointer_attr_unpk__pdata((pointer).attr,      \
                 &archi_length, NULL, NULL);                 \
         if (archi_length == 0)                              \

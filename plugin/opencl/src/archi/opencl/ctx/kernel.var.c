@@ -329,7 +329,8 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__opencl_kernel)
         if (slot.num_indices != 1)
             ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "1");
 
-        size_t length, stride;
+        ptrdiff_t length;
+        size_t stride;
 
         if (!archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, NULL))
             return;
@@ -394,7 +395,8 @@ ARCHI_CONTEXT_SET_FUNC(archi_context_set__opencl_kernel)
         if (slot.num_indices != 0)
             ARCHI_CONTEXT_ERROR__NUM_SLOT_INDICES("%s", "0");
 
-        size_t length, stride;
+        ptrdiff_t length;
+        size_t stride;
 
         if (!archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, NULL))
             return;

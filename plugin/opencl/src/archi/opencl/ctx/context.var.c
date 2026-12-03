@@ -50,7 +50,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_context)
     // Parse parameters
     cl_uint platform_idx = 0;
     const cl_uint *device_idx = NULL;
-    size_t num_devices = 0;
+    ptrdiff_t num_devices = 0;
     {
         archi_rcpointer_t devices = {0};
 
@@ -71,7 +71,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_context)
         archi_pointer_attr_unpk__pdata(devices.attr, &num_devices, NULL, NULL);
     }
 
-    if (num_devices > (cl_uint)-1)
+    if ((cl_uint)num_devices > (cl_uint)-1)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of devices doesn't fit into cl_uint");
         return NULL;

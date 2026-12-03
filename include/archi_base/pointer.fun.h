@@ -41,6 +41,7 @@
 /**
  * @brief Compute pointer attributes (all bits except memory type) for a primitive data type.
  *
+ * Data length must be nonnegative.
  * Data size (length * stride) must be not greater than ARCHI_POINTER_ATTR_MAX__DATA_SIZE.
  * Stride must be non-zero. Alignment requirement must be a power of two.
  * Stride must be divisible by alignment requirement.
@@ -54,9 +55,9 @@
  */
 archi_pointer_attr_t
 archi_pointer_attr__pdata(
-        size_t length,   ///< [in] Data length.
-        size_t stride,   ///< [in] Data stride.
-        size_t alignment ///< [in] Data alignment.
+        ptrdiff_t length, ///< [in] Data length.
+        size_t stride,    ///< [in] Data stride.
+        size_t alignment  ///< [in] Data alignment.
 );
 
 /**
@@ -115,9 +116,9 @@ int
 archi_pointer_attr_unpk(
         archi_pointer_attr_t attr, ///< [in] Pointer attributes.
         archi_pointer_attr_t *out_tag, ///< [out] Data or function type tag.
-        size_t *out_length,   ///< [out] Data length.
-        size_t *out_stride,   ///< [out] Data stride.
-        size_t *out_alignment ///< [out] Data alignment.
+        ptrdiff_t *out_length, ///< [out] Data length.
+        size_t *out_stride,    ///< [out] Data stride.
+        size_t *out_alignment  ///< [out] Data alignment.
 );
 
 /**
@@ -130,9 +131,9 @@ archi_pointer_attr_unpk(
 bool
 archi_pointer_attr_unpk__pdata(
         archi_pointer_attr_t attr, ///< [in] Pointer attributes.
-        size_t *out_length,   ///< [out] Data length.
-        size_t *out_stride,   ///< [out] Data stride.
-        size_t *out_alignment ///< [out] Data alignment.
+        ptrdiff_t *out_length, ///< [out] Data length.
+        size_t *out_stride,    ///< [out] Data stride.
+        size_t *out_alignment  ///< [out] Data alignment.
 );
 
 /**

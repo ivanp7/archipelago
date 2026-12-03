@@ -64,7 +64,8 @@ archi_rcpointer_memcopy(
         return (archi_rcpointer_t){0};
 
     // Parse source pointer attributes
-    size_t length, stride, alignment;
+    ptrdiff_t length;
+    size_t stride, alignment;
     if (!archi_pointer_attr_unpk__pdata(source.attr, &length, &stride, &alignment))
         return (archi_rcpointer_t){0};
 

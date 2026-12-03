@@ -96,7 +96,7 @@ size_t
 archi_file_read(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
         archi_pointer_t destination, ///< [in] Destination buffer.
-        size_t length ///< [in] Number of elements to read.
+        ptrdiff_t length ///< [in] Number of elements to read.
 );
 
 /**
@@ -112,7 +112,7 @@ size_t
 archi_file_write(
         archi_file_descriptor_t fd, ///< [in] File descriptor.
         archi_pointer_t source, ///< [in] Source buffer.
-        size_t length ///< [in] Number of elements to write.
+        ptrdiff_t length ///< [in] Number of elements to write.
 );
 
 /**

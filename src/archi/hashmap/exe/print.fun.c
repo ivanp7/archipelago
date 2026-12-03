@@ -56,7 +56,8 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
 
     if (ARCHI_POINTER_TO_PRIMITIVE_DATA(value.attr))
     {
-        size_t length, stride, alignment;
+        ptrdiff_t length;
+        size_t stride, alignment;
         archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, &alignment);
 
         const char *mem_kind;
@@ -68,7 +69,7 @@ ARCHI_HASHMAP_TRAV_KV_FUNC(archi_dexgraph_op__hashmap_print_traverse)
         else
             mem_kind = "persistent/readable";
 
-        printf("data, %s, length = %zu, stride = %zu, alignment = %#zx",
+        printf("data, %s, length = %ti, stride = %zu, alignment = %#zx",
                 mem_kind, length, stride, alignment);
     }
     else if (ARCHI_POINTER_TO_COMPLEX_DATA(value.attr))

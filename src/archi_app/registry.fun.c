@@ -134,7 +134,8 @@ archi_print_pointer(
 
     if (ARCHI_POINTER_TO_PRIMITIVE_DATA(value.attr))
     {
-        size_t length, stride, alignment;
+        ptrdiff_t length;
+        size_t stride, alignment;
         archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, &alignment);
 
         const char *mem_kind;
@@ -155,7 +156,7 @@ archi_print_pointer(
         archi_print_color(ARCHI_COLOR_RESET);
         archi_print(", length = ");
         archi_print_color(ARCHI_COLOR_FG_BRI_YELLOW);
-        archi_print("%zu", length);
+        archi_print("%ti", length);
         archi_print_color(ARCHI_COLOR_RESET);
         archi_print(", stride = ");
         archi_print_color(ARCHI_COLOR_FG_BRI_YELLOW);
@@ -231,7 +232,8 @@ archi_print_pointer_with_contents(
         return;
     }
 
-    size_t length, stride;
+    ptrdiff_t length;
+    size_t stride;
     archi_pointer_attr_unpk__pdata(value.attr, &length, &stride, NULL);
     size_t size = length * stride;
 
@@ -247,12 +249,12 @@ archi_print_pointer_with_contents(
         archi_print_color(ARCHI_COLOR_RESET);               \
         archi_print(":");                                   \
         int printed_chars = 0;                              \
-        for (size_t index = 0; index < length; index++) {   \
+        for (ptrdiff_t idx = 0; idx < length; idx++) {      \
             if (printed_chars >= PRINT_WIDTH) {             \
                 archi_print(" [...]");                      \
                 break;                                      \
             }                                               \
-            type element = ((type*)value.ptr)[index];       \
+            type element = ((type*)value.ptr)[idx];         \
             int p = archi_print(" " format, element);       \
             if (p < 0) break;                               \
             printed_chars += p;                             \

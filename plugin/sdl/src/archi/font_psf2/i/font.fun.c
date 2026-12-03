@@ -67,7 +67,7 @@ archi_font_psf2_load(
         return NULL;
     }
 
-    size_t font_data_size;
+    ptrdiff_t font_data_size;
     archi_pointer_attr_unpk__pdata(font_data.attr, &font_data_size, NULL, NULL);
 
     // Allocate the font object
@@ -113,7 +113,7 @@ archi_font_psf2_load(
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "number of bytes per glyph in font header is zero");
         goto failure;
     }
-    else if (font_data_size < font->header.header_size +
+    else if ((size_t)font_data_size < font->header.header_size +
             (size_t)font->header.bytes_per_glyph * font->header.num_glyphs)
     {
         ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "data size is not enough to fit all font glyphs");

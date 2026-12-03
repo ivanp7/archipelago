@@ -36,7 +36,7 @@ bool
 archi_memmove(
         archi_pointer_t destination,
         archi_pointer_t source,
-        size_t length)
+        ptrdiff_t length)
 {
     if (!archi_pointer_valid(source))
     {
@@ -52,7 +52,8 @@ archi_memmove(
     }
 
     // Unpack attributes
-    size_t src_length, src_stride, src_alignment;
+    ptrdiff_t src_length;
+    size_t src_stride, src_alignment;
     if (!archi_pointer_attr_unpk__pdata(source.attr,
                 &src_length, &src_stride, &src_alignment))
     {
@@ -61,7 +62,8 @@ archi_memmove(
         return false;
     }
 
-    size_t dest_length, dest_stride, dest_alignment;
+    ptrdiff_t dest_length;
+    size_t dest_stride, dest_alignment;
     if (!archi_pointer_attr_unpk__pdata(destination.attr,
                 &dest_length, &dest_stride, &dest_alignment))
     {
@@ -96,14 +98,14 @@ archi_memmove(
         length = src_length;
     else if (length > src_length)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copy length (%zu) exceeds source length (%zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copy length (%ti) exceeds source length (%ti)",
                 length, src_length);
         return false;
     }
 
     if (length > dest_length)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copy length (%zu) exceeds destination length (%zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "copy length (%ti) exceeds destination length (%ti)",
                 length, dest_length);
         return false;
     }
@@ -118,7 +120,7 @@ bool
 archi_memfill(
         archi_pointer_t destination,
         archi_pointer_t pattern,
-        size_t length)
+        ptrdiff_t length)
 {
     if (!archi_pointer_valid(pattern))
     {
@@ -148,7 +150,8 @@ archi_memfill(
         return false;
     }
 
-    size_t dest_length, dest_stride, dest_alignment;
+    ptrdiff_t dest_length;
+    size_t dest_stride, dest_alignment;
     if (!archi_pointer_attr_unpk__pdata(destination.attr,
                 &dest_length, &dest_stride, &dest_alignment))
     {
@@ -183,13 +186,13 @@ archi_memfill(
         length = dest_length;
     else if (length > dest_length)
     {
-        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "fill length (%zu) exceeds destination length (%zu)",
+        ARCHI_ERROR_SET_CONST(ARCHI__ECONSTRAINT, "fill length (%ti) exceeds destination length (%ti)",
                 length, dest_length);
         return false;
     }
 
     // Fill the memory
-    for (size_t i = 0; i < length; i++)
+    for (ptrdiff_t i = 0; i < length; i++)
         memcpy((char*)destination.ptr + i * dest_stride, pattern.cptr, pat_stride);
 
     return true;

@@ -455,10 +455,11 @@ exec_list(
             }
             else
             {
-                size_t length, stride, alignment;
+                ptrdiff_t length;
+                size_t stride, alignment;
                 archi_pointer_attr_unpk__pdata(operation_list->value.attr, &length, &stride, &alignment);
 
-                ARCHI_LOG_DEBUG(__func__, "       operation data length = %zu, stride = %zu, alignment = %zu",
+                ARCHI_LOG_DEBUG(__func__, "       operation data length = %ti, stride = %zu, alignment = %zu",
                         length, stride, alignment);
             }
 
@@ -790,7 +791,8 @@ void
 check_input_file_format(
         archi_rcpointer_t input_file)
 {
-    size_t length, stride;
+    ptrdiff_t length;
+    size_t stride;
     if (!archi_pointer_attr_unpk__pdata(input_file.attr, &length, &stride, NULL))
     {
         ARCHI_LOG_ERROR(__func__, "Error: input file mapping attributes are incorrect.");

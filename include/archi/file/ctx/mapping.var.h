@@ -47,7 +47,7 @@
  * - "flags"        : (int) other file mapping flags
  *
  * Getter slots:
- * - "length"       : (size_t) number of mapped file elements
+ * - "length"       : (ptrdiff_t) number of mapped file elements
  * - "stride"       : (size_t) file element stride in bytes
  * - "size"         : (size_t) file mapping size in bytes
  * - "alignment"    : (size_t) file element alignment requirement in bytes

@@ -93,7 +93,7 @@ archi_opencl_program_src_from_kvlist(
     size_t index = 0;
     for (const archi_kvlist_t *node = list; node != NULL; node = node->next, index++)
     {
-        size_t length;
+        ptrdiff_t length;
         archi_pointer_attr_unpk__pdata(node->value.attr, &length, NULL, NULL);
 
         if (copy_buffers)

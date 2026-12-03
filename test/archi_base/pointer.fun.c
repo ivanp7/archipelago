@@ -19,7 +19,8 @@ TEST(archi_pointer_attr__pdata)
 {
     // Primitive data type attributes
     archi_pointer_attr_t attr;
-    size_t length, stride, alignment;
+    ptrdiff_t length;
+    size_t stride, alignment;
 
     ARCHI_ERROR_RESET();
     attr = archi_pointer_attr__pdata(0, 0, 0);
@@ -38,6 +39,11 @@ TEST(archi_pointer_attr__pdata)
 
     ARCHI_ERROR_RESET();
     attr = archi_pointer_attr__pdata(1, 0, 1);
+    ASSERT_NE(archi_error()->code, 0, archi_error_code_t, "%i");
+    ASSERT_EQ(attr, -1, archi_pointer_attr_t, "%zX");
+
+    ARCHI_ERROR_RESET();
+    attr = archi_pointer_attr__pdata(-1, 1, 1);
     ASSERT_NE(archi_error()->code, 0, archi_error_code_t, "%i");
     ASSERT_EQ(attr, -1, archi_pointer_attr_t, "%zX");
 
@@ -72,7 +78,7 @@ TEST(archi_pointer_attr__pdata)
     ASSERT_EQ(attr, 0x10FFFFFFFFFFFE00, archi_pointer_attr_t, "%zX");
     ASSERT_TRUE(archi_pointer_attr_unpk__pdata(attr, &length, &stride, &alignment));
     ASSERT_EQ(archi_error()->code, 0, archi_error_code_t, "%i");
-    ASSERT_EQ(length, 0, size_t, "%zu");
+    ASSERT_EQ(length, 0, ptrdiff_t, "%ti");
     ASSERT_EQ(stride, ARCHI_POINTER_ATTR_MAX__DATA_STRIDE, size_t, "%zu");
     ASSERT_EQ(alignment, 1, size_t, "%zu");
 
@@ -82,7 +88,7 @@ TEST(archi_pointer_attr__pdata)
     ASSERT_EQ(attr, 0x10FFFFFFFFFFFFFF, archi_pointer_attr_t, "%zX");
     ASSERT_TRUE(archi_pointer_attr_unpk__pdata(attr, &length, &stride, &alignment));
     ASSERT_EQ(archi_error()->code, 0, archi_error_code_t, "%i");
-    ASSERT_EQ(length, 511, size_t, "%zu");
+    ASSERT_EQ(length, 511, ptrdiff_t, "%ti");
     ASSERT_EQ(stride, ARCHI_POINTER_ATTR_MAX__DATA_STRIDE, size_t, "%zu");
     ASSERT_EQ(alignment, 1, size_t, "%zu");
 
@@ -102,7 +108,7 @@ TEST(archi_pointer_attr__pdata)
     ASSERT_EQ(attr, 0x1000000000000000, archi_pointer_attr_t, "%zX");
     ASSERT_TRUE(archi_pointer_attr_unpk__pdata(attr, &length, &stride, &alignment));
     ASSERT_EQ(archi_error()->code, 0, archi_error_code_t, "%i");
-    ASSERT_EQ(length, 0, size_t, "%zu");
+    ASSERT_EQ(length, 0, ptrdiff_t, "%ti");
     ASSERT_EQ(stride, ARCHI_POINTER_ATTR_MAX__DATA_STRIDE, size_t, "%zu");
     ASSERT_EQ(alignment, ARCHI_POINTER_ATTR_MAX__DATA_ALIGNMENT, size_t, "%zu");
 
@@ -112,7 +118,7 @@ TEST(archi_pointer_attr__pdata)
     ASSERT_EQ(attr, 0x10000000000001FF, archi_pointer_attr_t, "%zX");
     ASSERT_TRUE(archi_pointer_attr_unpk__pdata(attr, &length, &stride, &alignment));
     ASSERT_EQ(archi_error()->code, 0, archi_error_code_t, "%i");
-    ASSERT_EQ(length, 511, size_t, "%zu");
+    ASSERT_EQ(length, 511, ptrdiff_t, "%ti");
     ASSERT_EQ(stride, ARCHI_POINTER_ATTR_MAX__DATA_STRIDE, size_t, "%zu");
     ASSERT_EQ(alignment, ARCHI_POINTER_ATTR_MAX__DATA_ALIGNMENT, size_t, "%zu");
 
@@ -139,7 +145,7 @@ TEST(archi_pointer_attr__pdata)
                 ASSERT_EQ(attr & ARCHI_POINTER_ATTR_MASK__MEM_KIND, 0, archi_pointer_attr_t, "%zX");
                 ASSERT_TRUE(archi_pointer_attr_unpk__pdata(attr, &length, &stride, &alignment));
                 ASSERT_EQ(archi_error()->code, 0, archi_error_code_t, "%i");
-                ASSERT_EQ(length, 16, size_t, "%zu");
+                ASSERT_EQ(length, 16, ptrdiff_t, "%ti");
                 ASSERT_EQ(stride, s, size_t, "%zu");
                 ASSERT_EQ(alignment, a, size_t, "%zu");
             }

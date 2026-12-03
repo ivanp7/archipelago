@@ -56,11 +56,11 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_program_src)
 {
     // Parse parameters
     archi_rcpointer_t opencl_context = {0};
-    size_t num_devices = 0;
+    ptrdiff_t num_devices = 0;
     const cl_device_id *device_id = NULL;
     const archi_kvlist_t *list_headers = NULL;
     const archi_kvlist_t *list_sources = NULL;
-    size_t num_libraries = 0;
+    ptrdiff_t num_libraries = 0;
     const cl_program *libraries = NULL;
     const char *cflags = NULL;
     const char *lflags = NULL;
@@ -180,7 +180,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_program_bin)
 {
     // Parse parameters
     archi_rcpointer_t opencl_context = {0};
-    size_t num_devices = 0;
+    ptrdiff_t num_devices = 0;
     const cl_device_id *device_id = NULL;
     archi_rcpointer_t array_binaries = {0};
     archi_rcpointer_t array_binary_sizes = {0};
@@ -226,7 +226,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_program_bin)
     }
 
     {
-        size_t length;
+        ptrdiff_t length;
         archi_pointer_attr_unpk__pdata(array_binaries.attr, &length, NULL, NULL);
 
         if (length != num_devices)
@@ -237,7 +237,7 @@ ARCHI_CONTEXT_INIT_FUNC(archi_context_init__opencl_program_bin)
     }
 
     {
-        size_t length;
+        ptrdiff_t length;
         archi_pointer_attr_unpk__pdata(array_binary_sizes.attr, &length, NULL, NULL);
 
         if (length != num_devices)
